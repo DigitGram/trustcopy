@@ -237,12 +237,18 @@ class ReservationTests(Base):
         self.assertEqual((job.fatal, job.written), ("No space left on device", 0))
         self.assertClean()
 
+    def test_a_target_that_reports_no_size_is_not_refused(self):  # phone mounted by GSConnect: statvfs is all zeros
+        f = self.write("a.bin", b"x" * 1000)
+        with mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(total=0, free=0)):
+            job = self.job([f])
+        self.assertEqual((job.fatal, [r.status for r in job.results]), ("", ["verified"]))
+
     def test_a_target_too_small_for_the_job_gets_nothing(self):
         files = [self.write(f"{i}.bin", b"x" * 1000) for i in range(3)]
         self.write("0.bin", b"old", base=self.dst)  # exists already: skipped or replaced, so not counted
 
         def free(n):
-            return mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(free=n))
+            return mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(total=10**12, free=n))
         with free(1999):
             job = self.job(files, policy="skip")
         self.assertTrue(job.fatal.startswith("Not enough space"), job.fatal)
@@ -262,17 +268,17 @@ class ReservationTests(Base):
         self.addCleanup(tmp.cleanup)
         self.dst = Path(tmp.name)
         files = [self.write(f"{i}.bin", b"x" * 1000) for i in range(3)]
-        with mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(free=2999)):
+        with mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(total=10**12, free=2999)):
             job = self.job(files, move=True)
         self.assertTrue(job.fatal.startswith("Not enough space"), job.fatal)
         self.assertEqual((job.written, os.listdir(self.dst), all(f.exists() for f in files)), (0, [], True))
-        with mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(free=3000)):
+        with mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(total=10**12, free=3000)):
             job = self.job(files, move=True)
         self.assertEqual((job.fatal, set(self.status(job).values()), any(f.exists() for f in files)), ("", {"verified"}, False))
 
     def test_a_copy_that_may_be_a_reflink_is_not_refused_for_room(self):
         f = self.write("a.bin", b"x" * 1000)  # source and target are on one filesystem here
-        with mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(free=0)):
+        with mock.patch.object(core.shutil, "disk_usage", return_value=types.SimpleNamespace(total=10**12, free=0)):
             self.assertEqual(self.job([f], verify=False).fatal, "")  # btrfs and XFS share the blocks: no room needed
             (self.dst / "a.bin").unlink()
             self.assertTrue(self.job([f], verify=True).fatal.startswith("Not enough space"))  # verifying writes every byte
@@ -985,7 +991,7 @@ class SparseTests(Base):
 
     def test_the_room_check_counts_what_a_sparse_file_takes_not_its_size(self):
         sparse, plain = self.make(), self.write("plain.bin", b"x" * (3 << 20))
-        scarce = types.SimpleNamespace(free=10 << 20)  # a target with 10 MiB free
+        scarce = types.SimpleNamespace(total=10**12, free=10 << 20)  # a target with 10 MiB free
         with mock.patch.object(core.shutil, "disk_usage", return_value=scarce):
             job = self.job([sparse], policy="overwrite")  # 64 MiB long, about 80 KB of data
             self.assertEqual((job.fatal, job.results[0].status), ("", "verified"))

@@ -500,7 +500,10 @@ class Job:
             return ""
         try:
             target = os.path.dirname(files[0][1])
-            there, free = os.stat(target).st_dev, shutil.disk_usage(target).free
+            there, usage = os.stat(target).st_dev, shutil.disk_usage(target)
+            if not usage.total:
+                return ""  # reports no size at all (phone over GVFS/SFTP, some FUSE and network shares): free = 0 would mean "full"
+            free = usage.free
             # within one filesystem a move renames, and a copy without verification may be a reflink (btrfs, XFS): neither needs the room
             # shortcut: so such a copy is not checked where there are no reflinks (ext4) either; the per-file reservation stops it, and the files written stay
             need = sum(_room(src, size) for src, dst, kind, size in files if kind == "file" and not os.path.lexists(dst)
