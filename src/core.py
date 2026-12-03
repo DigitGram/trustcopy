@@ -29,6 +29,12 @@ from i18n import _
 __version__ = "1.5.1"
 AUTHOR = "DigitGram"
 COPYRIGHT = "© 2026 DigitGram"
+# What's New in the About dialog: the notes of this version (AppStream markup: <p>, <ul>/<ol> with <li>, <em>, <code>), in English.
+# A version without an entry shows no such page, so a release that forgets it shows nothing stale.
+RELEASE_NOTES = {
+    "1.5.1": "<p>Copying to a phone mounted through GSConnect (or any other target that does not report its free space) "
+             "no longer stops with “Not enough space”.</p>",
+}
 
 CHUNK = 1 << 20  # small enough for a smooth progress bar even on slow network shares
 SYNC_MIN, SYNC_MAX = 1 << 20, 32 << 20  # flush after this much: about 0.2 s of data, within these limits. The page cache swallows the first gigabytes, the graph and the ETA would show RAM speed

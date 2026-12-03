@@ -983,3 +983,8 @@ msgstr "El equipo sigue encendido: no se pudo escribir el archivo de sumas de ve
 #, python-brace-format
 msgid "Not changed: {path} is not a file of TrustCopy."
 msgstr "Sin cambios: {path} no es un archivo de TrustCopy."
+
+#. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
+#: src/about_info.py:86
+msgid "translator-credits"
+msgstr ""

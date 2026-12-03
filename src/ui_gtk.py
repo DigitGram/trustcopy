@@ -62,10 +62,16 @@ class App(Adw.Application):
     def about(self, *a):
         dialog = Adw.AboutDialog(
             application_name="TrustCopy", application_icon=APP_ID, version=core.__version__, developer_name=core.AUTHOR,
-            developers=[core.AUTHOR], copyright=core.COPYRIGHT, license_type=Gtk.License.GPL_3_0,
+            developers=[core.AUTHOR], copyright=core.COPYRIGHT, license_type=Gtk.License.GPL_3_0, website="https://digitgram.github.io/trustcopy/",
+            issue_url="https://github.com/DigitGram/trustcopy/issues", support_url="https://github.com/DigitGram/trustcopy/discussions",
             comments=_("Copy and move with a checksum check, a live speed graph and clear answers when a file already exists or fails. "
                        "Pause, cancel or retry only the files that went wrong."),
         )
+        import about_info
+        cfg = desktop.load_config()
+        about_info.fill(dialog, "TrustCopy", core.__version__, __file__, core.RELEASE_NOTES.get(core.__version__), [
+            f"Context menu: {'own entry' if desktop.extension_in_use() else cfg['menu']}, shortcuts {'on' if cfg['shortcuts'] else 'off'}, "
+            f"python3-nautilus {'installed' if desktop.extension_available() else 'missing'}"])
         dialog.present(self.get_active_window())
         import ui_about  # imported late: nothing of it runs unless the About dialog is opened
         import ui_about_art

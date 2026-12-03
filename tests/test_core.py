@@ -2228,6 +2228,7 @@ class Translations(unittest.TestCase):
                 if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("_", "N_", "_n")
                         and node.args and isinstance(node.args[0], ast.Constant)):
                     wanted.add(node.args[0].value)
+        wanted.discard("translator-credits")  # empty until a translator puts a name in: then it shows under Credits
         for po in sorted(i18n.PO_DIR.glob("*.po")):
             catalog = i18n.load_po(po)
             have = set(catalog) - {""}  # "" is the header
