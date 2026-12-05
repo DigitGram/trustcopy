@@ -753,6 +753,7 @@ msgstr ""
 #: src/ui_panel.py
 #, python-brace-format
 msgid "Checksum file created: {name}"
+msgstr ""
 
 #: src/cli.py src/ui_dialogs.py
 msgid "Same size and time"

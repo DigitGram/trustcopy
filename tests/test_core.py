@@ -2257,6 +2257,13 @@ class Translations(unittest.TestCase):
             self.assertIn(f"Project-Id-Version: TrustCopy {core.__version__}\n", catalog[""], po.name)
         self.assertIn(f'"Project-Id-Version: TrustCopy {core.__version__}\\n"', (i18n.PO_DIR / "trustcopy.pot").read_text())
 
+    def test_template_has_a_msgstr_for_every_msgid(self):
+        """msgmerge and Poedit's "Update from POT" stop on an entry without msgstr, so a translator could not start from the template."""
+        for entry in (i18n.PO_DIR / "trustcopy.pot").read_text().split("\n\n"):
+            lines = entry.splitlines()
+            if any(line.startswith("msgid ") for line in lines):
+                self.assertTrue(any(line.startswith("msgstr") for line in lines), entry)
+
     def test_translations_with_markup_are_valid_and_mark_the_same_tags(self):
         """The clean-up dialog sets two words in bold (<b>): a broken tag in one language would show up as a blank text there."""
         import xml.etree.ElementTree as ET
