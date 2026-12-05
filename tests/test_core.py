@@ -2356,5 +2356,52 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(left, [x for x in left if x.endswith("mimeinfo.cache")])  # only what update-desktop-database writes
 
 
+import locale as _c_locale  # noqa: E402
+_locale = _c_locale.setlocale(_c_locale.LC_ALL)
+try:  # needs PyGObject with GTK 4 and libadwaita, which the plain-Python CI job lacks
+    import about_info  # noqa: E402
+except (ImportError, ValueError):
+    about_info = None
+_c_locale.setlocale(_c_locale.LC_ALL, _locale)  # importing GTK sets the user's locale: other tests expect English error texts
+
+
+@unittest.skipUnless(about_info, "needs PyGObject with GTK 4 and libadwaita")
+class AboutInfoTests(unittest.TestCase):
+    """about_info.py is the same file in TrustCopy, HashTally and NfoGlow: keep these tests the same too."""
+
+    def installed(self, module, present=()):
+        with mock.patch("os.path.exists", side_effect=lambda p: p in present), mock.patch.dict(os.environ, {"XDG_DATA_HOME": "/home/u/.local/share"}):
+            return about_info.how_installed(module, "app")
+
+    def test_how_installed(self):
+        self.assertEqual(self.installed("/app/share/app/ui.py", {"/.flatpak-info"}), "Flatpak")
+        self.assertEqual(self.installed("/usr/share/app/ui.py", {"/var/lib/dpkg/info/app.list"}), ".deb")
+        self.assertEqual(self.installed("/usr/share/app/ui.py"), "system package")  # an rpm or an AUR package, not ours
+        self.assertEqual(self.installed("/usr/local/share/app/ui.py", {"/var/lib/dpkg/info/app.list"}), "/usr/local")
+        self.assertEqual(self.installed("/home/u/.local/share/app/ui.py"), "install.sh")
+        self.assertEqual(self.installed("/home/u/src/app/src/ui.py"), "source checkout")
+
+    def test_debug_info_shows_the_language_settings_and_nothing_personal(self):
+        env = {"LANGUAGE": "de:en", "LC_MESSAGES": "de_DE.UTF-8", "LANG": "en_US.UTF-8", "HOME": "/home/jane-doe"}
+        with mock.patch.dict(os.environ, env):
+            os.environ.pop("LC_ALL", None)
+            text = about_info.debug_info("App", "1.0", "/home/jane-doe/.local/share/app/ui.py", ["Extra: line"])
+        self.assertIn("(LANGUAGE=de:en, LC_MESSAGES=de_DE.UTF-8, LANG=en_US.UTF-8)", text)
+        self.assertIn("App 1.0 (", text)
+        self.assertTrue(text.endswith("Extra: line\n"))
+        self.assertNotIn("jane-doe", text)  # no paths, so no user name either
+
+    def test_fill_shows_whats_new_only_with_notes(self):
+        dialog = mock.Mock()
+        about_info.fill(dialog, "App", "1.0", __file__)
+        dialog.set_debug_info.assert_called_once()
+        dialog.set_debug_info_filename.assert_called_once_with("app-debug-info.txt")
+        dialog.set_release_notes.assert_not_called()
+        dialog.set_translator_credits.assert_not_called()  # English has no translator
+        about_info.fill(dialog, "App", "1.0", __file__, "<p>New.</p>")
+        dialog.set_release_notes_version.assert_called_once_with("1.0")
+        dialog.set_release_notes.assert_called_once_with("<p>New.</p>")
+
+
 if __name__ == "__main__":
     unittest.main()

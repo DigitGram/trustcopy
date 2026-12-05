@@ -26,11 +26,19 @@ def how_installed(module, name):
     path = Path(module).resolve()
     if os.path.exists("/.flatpak-info"):
         return "Flatpak"
-    if path.is_relative_to("/usr"):
-        return ".deb"
+    if path.is_relative_to("/usr/local"):
+        return "/usr/local"
+    if path.is_relative_to("/usr"):  # our .deb, or a package someone else built (AUR, rpm)
+        return ".deb" if os.path.exists(f"/var/lib/dpkg/info/{name}.list") else "system package"
     if path.is_relative_to(Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser() / name):
         return "install.sh"
     return "source checkout"
+
+
+def locale_settings():
+    """The variables gettext reads for the language, as far as they are set: LANGUAGE, LC_ALL, LC_MESSAGES, LANG."""
+    found = [f"{v}={os.environ[v]}" for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)]
+    return ", ".join(found) or "C"
 
 
 def system_name():
@@ -53,7 +61,7 @@ def debug_info(name, version, module, extra=()):
     lines = [f"{name} {version} ({how_installed(module, name.lower())})",
              f"System: {system_name()}",
              f"Desktop: {os.environ.get('XDG_CURRENT_DESKTOP') or 'unknown'} ({os.environ.get('XDG_SESSION_TYPE') or 'unknown'})",
-             f"Language: {i18n._current} (locale {os.environ.get('LC_ALL') or os.environ.get('LANG') or 'C'})",
+             f"Language: {i18n._current} ({locale_settings()})",
              f"Python {platform.python_version()}, PyGObject {'.'.join(map(str, gi.version_info))}, GTK {gtk}, libadwaita {adw}",
              *extra]
     return "\n".join(lines) + "\n"
