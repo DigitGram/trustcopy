@@ -766,8 +766,8 @@ class Job:
             raise Cancelled
         if policy == "skip":
             return None, False
-        if policy == "newer":
-            return (dst, False) if s.st_mtime > d.st_mtime else (None, False)
+        if policy == "newer":  # with the conflict dialog's tolerance: FAT, exFAT and NTFS cut the time, so a copy there is never "older"
+            return (dst, False) if s.st_mtime_ns - d.st_mtime_ns >= TIME_FUZZ_NS else (None, False)
         return dst, policy == "keep_both"
 
     # --- the checksum file: collected after the job, the window and the terminal decide what goes in -----------------------------

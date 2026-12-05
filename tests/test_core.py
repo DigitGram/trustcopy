@@ -431,6 +431,12 @@ class ConflictTests(Base):
         os.utime(self.old, (5, 5))
         self.job([self.new], policy="newer")
         self.assertEqual(self.old.read_bytes(), b"kept")  # the same age is not newer
+        os.utime(self.new, ns=(5_999_999_999, 5_999_999_999))
+        self.job([self.new], policy="newer")
+        self.assertEqual(self.old.read_bytes(), b"kept")  # FAT stored the copy's time 1 s earlier: still the same file
+        os.utime(self.new, (8, 8))
+        self.job([self.new], policy="newer")
+        self.assertEqual(self.old.read_bytes(), b"new!")  # 3 s newer: replaced
 
     def test_identical_file_is_asked_about_too(self):
         self.job([self.new], policy="overwrite")  # copystat makes mtime equal
