@@ -18,11 +18,12 @@ src/ui_panel.py      the job window (graph, bars); ui_files.py the file list win
 src/ui_graph.py      the speed graph: drawing and speed maths (pure cairo)
 src/ui_dialogs.py    conflict and warning dialogs; ui_common.py constants, formatters, result summary
 src/ui_about.py      artwork of the About dialog (ui_about_art.py)
+src/about_info.py    the Troubleshooting and What's New pages of the About dialog (the same file in HashTally and NfoGlow)
 src/i18n.py          tiny gettext replacement that reads po/*.po directly
 po/                  translations (trustcopy.pot is the template)
 data/                desktop entry, icons
 install.sh           per-user installer and uninstaller
-tests/test_core.py   checks for core.py, desktop.py, i18n.py and the translations
+tests/test_core.py   checks for core.py, desktop.py, i18n.py, about_info.py and the translations
 tests/smoke_gtk.py   opens the progress window on a real copy and checks that the bars are laid out, the settings tabs and a waiting job
 tests/scenarios.sh   sandbox to try every dialog by hand (conflicts, errors, bad checksum, full disk)
 tests/install_test.sh  installs into a throw-away home and removes it again
