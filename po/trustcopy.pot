@@ -594,11 +594,11 @@ msgid "Leaves the existing file as it is"
 msgstr ""
 
 #: src/ui_dialogs.py
-msgid "Replaces it when the new file is newer"
+msgid "Replaces it when the new file is more recent"
 msgstr ""
 
 #: src/ui_dialogs.py
-msgid "Ignores time differences under 2 seconds, which some drives round away"
+msgid "Ignores time differences under 2 seconds, since some drives round file times"
 msgstr ""
 
 #: src/ui_dialogs.py

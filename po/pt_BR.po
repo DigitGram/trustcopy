@@ -593,12 +593,12 @@ msgid "Leaves the existing file as it is"
 msgstr "Mantém o arquivo existente como está"
 
 #: src/ui_dialogs.py
-msgid "Replaces it when the new file is newer"
+msgid "Replaces it when the new file is more recent"
 msgstr "Substitui se o novo arquivo for mais recente"
 
 #: src/ui_dialogs.py
-msgid "Ignores time differences under 2 seconds, which some drives round away"
-msgstr "Ignora diferenças de menos de 2 segundos, que algumas unidades arredondam"
+msgid "Ignores time differences under 2 seconds, since some drives round file times"
+msgstr "Ignora diferenças abaixo de 2 s, pois algumas unidades arredondam a hora"
 
 #: src/ui_dialogs.py
 msgid "Replaces the existing file"

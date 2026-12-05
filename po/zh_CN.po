@@ -584,12 +584,12 @@ msgid "Leaves the existing file as it is"
 msgstr "保留现有文件不变"
 
 #: src/ui_dialogs.py
-msgid "Replaces it when the new file is newer"
+msgid "Replaces it when the new file is more recent"
 msgstr "新文件较新时替换"
 
 #: src/ui_dialogs.py
-msgid "Ignores time differences under 2 seconds, which some drives round away"
-msgstr "忽略不到 2 秒的时间差，某些驱动器会将其舍去"
+msgid "Ignores time differences under 2 seconds, since some drives round file times"
+msgstr "忽略不到 2 秒的时间差，因为某些驱动器会对文件时间取整"
 
 #: src/ui_dialogs.py
 msgid "Replaces the existing file"

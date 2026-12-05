@@ -33,9 +33,9 @@ COPYRIGHT = "© 2026 DigitGram"
 # A version without an entry shows no such page, so a release that forgets it shows nothing stale.
 RELEASE_NOTES = {
     "1.6": "<p>“Overwrite if newer” no longer copies every file again on USB sticks and SD cards. FAT stores file times "
-           "in 2-second steps, so times less than 2 seconds apart now count as the same, as in the conflict dialog. "
+           "in 2-second steps, so times less than 2 seconds apart now count as the same, as the conflict dialog already showed them. "
            "A file whose size changed is still replaced.</p>"
-           "<p>The About window links the website, bug reports and discussions, and has a Troubleshooting page "
+           "<p>The About window links to the website, bug reports and discussions, and has a Troubleshooting page "
            "with details you can paste into a bug report.</p>",
     "1.5.1": "<p>Copying to a phone mounted through GSConnect (or any other target that does not report its free space) "
              "no longer stops with “Not enough space”.</p>",
@@ -125,7 +125,6 @@ PRECISE_TIMES = {"ext4", "btrfs", "xfs", "zfs", "f2fs", "bcachefs", "tmpfs"}  # 
 def fs_type(path, mountinfo="/proc/self/mountinfo"):
     """The type of the filesystem `path` (absolute, symlinks resolved) lies on ("ext4", "vfat", "fuse.sshfs" ...), from the kernel's mount table, or None."""
     try:
-        path = os.path.realpath(path)
         found, kind = -1, None
         with open(mountinfo, encoding="utf-8", errors="surrogateescape") as table:
             for line in table:

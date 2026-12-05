@@ -41,9 +41,9 @@ def conflict_dialog(src, dst, respond):
         respond(key, remember.get_active())
         dialog.close()
 
-    subtitle_newer = _("Replaces it when the new file is newer")
+    subtitle_newer = _("Replaces it when the new file is more recent")
     if not core.precise_times(src, dst):  # a stick, a share or a phone on either side: say why a copy a second older still counts as the same
-        subtitle_newer += "\n" + _("Ignores time differences under 2 seconds, which some drives round away")
+        subtitle_newer += "\n" + _("Ignores time differences under 2 seconds, since some drives round file times")
     choices = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)  # each answer says what it does
     for key, title, subtitle, icon, css in (
             ("keep_both", _("Keep both"), _("Saves the new file as “{name}”").format(name=desktop.shown(os.path.basename(core.free_name(dst)))), "edit-copy-symbolic", "accent"),

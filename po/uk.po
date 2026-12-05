@@ -602,12 +602,12 @@ msgid "Leaves the existing file as it is"
 msgstr "Залишає наявний файл без змін"
 
 #: src/ui_dialogs.py
-msgid "Replaces it when the new file is newer"
+msgid "Replaces it when the new file is more recent"
 msgstr "Замінює його, якщо новий файл новіший"
 
 #: src/ui_dialogs.py
-msgid "Ignores time differences under 2 seconds, which some drives round away"
-msgstr "Ігнорує різницю в часі менше 2 секунд, яку деякі накопичувачі округлюють"
+msgid "Ignores time differences under 2 seconds, since some drives round file times"
+msgstr "Ігнорує різницю менше 2 секунд, бо деякі накопичувачі округлюють час"
 
 #: src/ui_dialogs.py
 msgid "Replaces the existing file"
