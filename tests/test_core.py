@@ -477,11 +477,21 @@ class ConflictTests(Base):
 
     def test_precise_times_only_where_every_side_is_known_to_keep_them(self):
         kinds = {"/a": "ext4", "/b": "btrfs", "/c": "vfat", "/d": None}
-        with mock.patch.object(core, "fs_type", side_effect=kinds.get):
+        with mock.patch.object(core, "fs_type", side_effect=kinds.get), mock.patch("os.path.realpath", side_effect=lambda p: p):
             self.assertTrue(core.precise_times("/a", "/b"))
             self.assertFalse(core.precise_times("/a", "/c"))  # copying to a stick
             self.assertFalse(core.precise_times("/c", "/a"))  # and back from it: the source time is rounded already
             self.assertFalse(core.precise_times("/a", "/d"))  # unknown counts as imprecise
+
+    def test_precise_times_follows_the_folder_but_not_the_file(self):
+        stick = self.dst / "stick"
+        stick.mkdir()
+        (self.src / "to-stick").symlink_to(stick)
+        (self.dst / "link.txt").symlink_to(stick / "real.txt")
+        seen = []
+        with mock.patch.object(core, "fs_type", side_effect=lambda p: seen.append(p) or "ext4"):
+            core.precise_times(str(self.src / "to-stick" / "a.txt"), str(self.dst / "link.txt"))
+        self.assertEqual(seen, [os.path.join(os.path.realpath(stick), "a.txt"), os.path.join(os.path.realpath(self.dst), "link.txt")])
 
     def test_identical_file_is_asked_about_too(self):
         self.job([self.new], policy="overwrite")  # copystat makes mtime equal

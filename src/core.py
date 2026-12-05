@@ -119,11 +119,11 @@ def _sync_dir(path):
 
 
 TIME_FUZZ_NS = 2_000_000_000  # FAT stores file times in 2-second steps: a copy of a copy there is not older
-PRECISE_TIMES = {"ext4", "btrfs", "xfs", "zfs", "f2fs", "bcachefs", "tmpfs"}  # file times to the nanosecond: the tolerance never shows there
+PRECISE_TIMES = {"ext4", "btrfs", "xfs", "zfs", "f2fs", "bcachefs", "tmpfs"}  # file times to the nanosecond: the tolerance applies, but needs no hint
 
 
 def fs_type(path, mountinfo="/proc/self/mountinfo"):
-    """The type of the filesystem `path` lies on ("ext4", "vfat", "fuse.sshfs" ...), from the kernel's mount table, or None."""
+    """The type of the filesystem `path` (absolute, symlinks resolved) lies on ("ext4", "vfat", "fuse.sshfs" ...), from the kernel's mount table, or None."""
     try:
         path = os.path.realpath(path)
         found, kind = -1, None
@@ -142,7 +142,9 @@ def fs_type(path, mountinfo="/proc/self/mountinfo"):
 def precise_times(*paths):
     """True when every path lies on a filesystem that keeps file times exactly, so the 2 seconds of TIME_FUZZ_NS make no difference
     there. Unknown filesystems count as imprecise: a hint about the tolerance is better shown once too often than missing on a stick."""
-    return all(fs_type(path) in PRECISE_TIMES for path in paths)
+    # the folder resolved, the name not: a file that is a symlink is compared and replaced itself, so its own filesystem counts
+    return all(fs_type(os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(path))), os.path.basename(path))) in PRECISE_TIMES
+               for path in paths)
 
 
 def compare(src, dst):
