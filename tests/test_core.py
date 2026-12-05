@@ -2304,10 +2304,14 @@ class Translations(unittest.TestCase):
 
     def test_template_has_a_msgstr_for_every_msgid(self):
         """msgmerge and Poedit's "Update from POT" stop on an entry without msgstr, so a translator could not start from the template."""
-        for entry in (i18n.PO_DIR / "trustcopy.pot").read_text().split("\n\n"):
-            lines = entry.splitlines()
-            if any(line.startswith("msgid ") for line in lines):
-                self.assertTrue(any(line.startswith("msgstr") for line in lines), entry)
+        waiting = None  # the msgid that still needs its msgstr
+        for number, line in enumerate((i18n.PO_DIR / "trustcopy.pot").read_text().splitlines(), 1):
+            if line.startswith("msgid "):
+                self.assertIsNone(waiting, f"no msgstr for {waiting}")
+                waiting = f"line {number}: {line}"
+            elif line.startswith("msgstr"):
+                waiting = None
+        self.assertIsNone(waiting, f"no msgstr for {waiting}")
 
     def test_this_version_has_release_notes(self):
         """What's New in the About dialog shows core.RELEASE_NOTES of this version; a release without them would show none."""
