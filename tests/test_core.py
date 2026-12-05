@@ -2264,6 +2264,14 @@ class Translations(unittest.TestCase):
             if any(line.startswith("msgid ") for line in lines):
                 self.assertTrue(any(line.startswith("msgstr") for line in lines), entry)
 
+    def test_this_version_has_release_notes(self):
+        """What's New in the About dialog shows core.RELEASE_NOTES of this version; a release without them would show none."""
+        import xml.etree.ElementTree as ET
+        notes = core.RELEASE_NOTES.get(core.__version__)
+        self.assertTrue(notes, f"core.RELEASE_NOTES has no entry for {core.__version__}")
+        tags = {e.tag for e in ET.fromstring("<t>" + notes + "</t>").iter()} - {"t"}
+        self.assertLessEqual(tags, {"p", "ul", "ol", "li", "em", "code"}, "AppStream markup allows only these tags")
+
     def test_translations_with_markup_are_valid_and_mark_the_same_tags(self):
         """The clean-up dialog sets two words in bold (<b>): a broken tag in one language would show up as a blank text there."""
         import xml.etree.ElementTree as ET

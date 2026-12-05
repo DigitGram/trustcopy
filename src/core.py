@@ -26,12 +26,17 @@ except ImportError:
 
 from i18n import _
 
-__version__ = "1.5.1"
+__version__ = "1.6"
 AUTHOR = "DigitGram"
 COPYRIGHT = "© 2026 DigitGram"
 # What's New in the About dialog: the notes of this version (AppStream markup: <p>, <ul>/<ol> with <li>, <em>, <code>), in English.
 # A version without an entry shows no such page, so a release that forgets it shows nothing stale.
 RELEASE_NOTES = {
+    "1.6": "<p>“Overwrite if newer” no longer copies every file again on USB sticks and SD cards. FAT stores file times "
+           "in 2-second steps, so times less than 2 seconds apart now count as the same, as in the conflict dialog. "
+           "A file whose size changed is still replaced.</p>"
+           "<p>The About window links the website, bug reports and discussions, and has a Troubleshooting page "
+           "with details you can paste into a bug report.</p>",
     "1.5.1": "<p>Copying to a phone mounted through GSConnect (or any other target that does not report its free space) "
              "no longer stops with “Not enough space”.</p>",
 }
