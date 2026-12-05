@@ -113,7 +113,7 @@ def _sync_dir(path):
         os.close(fd)
 
 
-TIME_FUZZ_NS = 2_000_000_000  # FAT keeps the time to two seconds: a copy of a copy there is not "older"
+TIME_FUZZ_NS = 2_000_000_000  # FAT stores file times in 2-second steps: a copy of a copy there is not older
 
 
 def compare(src, dst):
@@ -766,8 +766,10 @@ class Job:
             raise Cancelled
         if policy == "skip":
             return None, False
-        if policy == "newer":  # with the conflict dialog's tolerance: FAT, exFAT and NTFS cut the time, so a copy there is never "older"
-            return (dst, False) if s.st_mtime_ns - d.st_mtime_ns >= TIME_FUZZ_NS else (None, False)
+        if policy == "newer":  # with the conflict dialog's tolerance: FAT, exFAT and NTFS round the time down, so a copy there does not count as older
+            age = s.st_mtime_ns - d.st_mtime_ns  # within it a different size still counts, as with rsync -u: the dialog calls that pair "Larger" or "Smaller"
+            update = age >= TIME_FUZZ_NS or (abs(age) < TIME_FUZZ_NS and s.st_size != d.st_size)
+            return (dst, False) if update else (None, False)
         return dst, policy == "keep_both"
 
     # --- the checksum file: collected after the job, the window and the terminal decide what goes in -----------------------------

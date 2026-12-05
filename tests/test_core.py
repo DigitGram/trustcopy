@@ -437,6 +437,16 @@ class ConflictTests(Base):
         os.utime(self.new, (8, 8))
         self.job([self.new], policy="newer")
         self.assertEqual(self.old.read_bytes(), b"new!")  # 3 s newer: replaced
+        self.old.write_bytes(b"kept")
+        os.utime(self.old, (5, 5))
+        os.utime(self.new, (7, 7))
+        self.job([self.new], policy="newer")
+        self.assertEqual(self.old.read_bytes(), b"new!")  # exactly 2 s newer: replaced
+        self.old.write_bytes(b"other size")
+        os.utime(self.old, (5, 5))
+        os.utime(self.new, (6, 6))
+        self.job([self.new], policy="newer")
+        self.assertEqual(self.old.read_bytes(), b"new!")  # within 2 s but another size: not the same file, replaced (as rsync -u)
 
     def test_identical_file_is_asked_about_too(self):
         self.job([self.new], policy="overwrite")  # copystat makes mtime equal
