@@ -22,7 +22,7 @@ XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 
 def how_installed(module, name):
-    """How the program came onto this computer, read from where `module` (a __file__ of it) lives."""
+    """How the program was installed, read from where `module` (a __file__ of it) lives."""
     path = Path(module).resolve()
     if os.path.exists("/.flatpak-info"):
         return "Flatpak"
@@ -30,7 +30,7 @@ def how_installed(module, name):
         return "/usr/local"
     if path.is_relative_to("/usr"):  # our .deb, or a package someone else built (AUR, rpm)
         return ".deb" if os.path.exists(f"/var/lib/dpkg/info/{name}.list") else "system package"
-    if path.is_relative_to(Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser() / name):
+    if path.is_relative_to((Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser() / name).resolve()):  # resolved too: dotfiles link it
         return "install.sh"
     return "source checkout"
 

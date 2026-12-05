@@ -2440,6 +2440,16 @@ class AboutInfoTests(unittest.TestCase):
         self.assertTrue(text.endswith("Extra: line\n"))
         self.assertNotIn("jane-doe", text)  # no paths, so no user name either
 
+    def test_install_sh_behind_a_symlink(self):
+        """A dotfiles setup links ~/.local/share/<app> elsewhere: it is still the install.sh copy."""
+        with tempfile.TemporaryDirectory() as folder:
+            real, share = os.path.join(folder, "dotfiles", "app"), os.path.join(folder, "share")
+            os.makedirs(real)
+            os.makedirs(share)
+            os.symlink(real, os.path.join(share, "app"))
+            with mock.patch.dict(os.environ, {"XDG_DATA_HOME": share}), mock.patch("os.path.exists", return_value=False):
+                self.assertEqual(about_info.how_installed(os.path.join(real, "ui.py"), "app"), "install.sh")
+
     def test_fill_shows_whats_new_only_with_notes(self):
         dialog = mock.Mock()
         about_info.fill(dialog, "App", "1.0", __file__)
