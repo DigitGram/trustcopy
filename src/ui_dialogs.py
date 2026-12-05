@@ -50,7 +50,9 @@ def conflict_dialog(src, dst, respond):
             ("skip", _("Skip"), _("Leaves the existing file as it is"), "media-skip-forward-symbolic", None),
             ("newer", _("Overwrite if newer"), subtitle_newer, "document-open-recent-symbolic", None),
             ("overwrite", _("Overwrite"), _("Replaces the existing file"), "edit-delete-symbolic", "error")):
-        row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+        row = Adw.ActionRow(use_markup=False, activatable=True)  # the texts only after it: a file name with & or < would blank the subtitle
+        row.set_title(title)
+        row.set_subtitle(subtitle)
         row.add_prefix(Gtk.Image(icon_name=icon, css_classes=[css] if css else []))
         row.add_suffix(Gtk.Image(icon_name="go-next-symbolic", css_classes=["dim-label"]))
         row.connect("activated", pick, key)
