@@ -71,8 +71,9 @@ class App(Adw.Application):
         cfg = desktop.load_config()
         about_info.fill(dialog, "TrustCopy", core.__version__, __file__, core.RELEASE_NOTES.get(core.__version__), [
             f"Context menu: {'Files extension' if desktop.extension_in_use() else cfg['menu']}"
-            f"{' (extension on, but python3-nautilus is missing)' if cfg['extension'] and not desktop.extension_available() else ''}, "
-            f"shortcuts {'on' if cfg['shortcuts'] else 'off'}, python3-nautilus {'installed' if desktop.extension_available() else 'missing'}"])
+            f"{' (extension on, but nautilus-python is missing)' if cfg['extension'] and not desktop.extension_available() else ''}, "
+            f"shortcuts {'on' if cfg['shortcuts'] else 'off'}, "
+            f"nautilus-python (python3-nautilus) {'installed' if desktop.extension_available() else 'missing'}"])
         dialog.present(self.get_active_window())
         import ui_about  # imported late: nothing of it runs unless the About dialog is opened
         import ui_about_art
