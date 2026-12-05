@@ -447,6 +447,14 @@ class ConflictTests(Base):
         os.utime(self.new, (6, 6))
         self.job([self.new], policy="newer")
         self.assertEqual(self.old.read_bytes(), b"new!")  # within 2 s but another size: not the same file, replaced (as rsync -u)
+        self.old.write_bytes(b"appended later")
+        os.utime(self.old, (7, 7))
+        os.utime(self.new, (6, 6))
+        self.job([self.new], policy="newer")
+        self.assertEqual(self.old.read_bytes(), b"appended later")  # the target is the newer one, by under 2 s: an append is never undone
+        os.utime(self.old, (9, 9))
+        self.job([self.new], policy="newer")
+        self.assertEqual(self.old.read_bytes(), b"appended later")  # 3 s newer and another size: kept as well
 
     def test_filesystem_type_from_the_mount_table(self):
         table = self.src / "mountinfo"

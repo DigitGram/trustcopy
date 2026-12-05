@@ -796,8 +796,8 @@ class Job:
         if policy == "skip":
             return None, False
         if policy == "newer":  # with the conflict dialog's tolerance: FAT, exFAT and NTFS round the time down, so a copy there does not count as older
-            age = s.st_mtime_ns - d.st_mtime_ns  # within it a different size still counts, as with rsync -u: the dialog calls that pair "Larger" or "Smaller"
-            update = age >= TIME_FUZZ_NS or (abs(age) < TIME_FUZZ_NS and s.st_size != d.st_size)
+            age = s.st_mtime_ns - d.st_mtime_ns  # within it a different size still counts, but only when the target is not the newer one:
+            update = age >= TIME_FUZZ_NS or (0 <= age < TIME_FUZZ_NS and s.st_size != d.st_size)  # a rounded copy is never newer than its source
             return (dst, False) if update else (None, False)
         return dst, policy == "keep_both"
 
