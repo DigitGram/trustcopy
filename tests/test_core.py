@@ -2247,7 +2247,7 @@ class Translations(unittest.TestCase):
         wanted.discard("translator-credits")  # empty until a translator puts a name in: then it shows under Credits
         for po in sorted(i18n.PO_DIR.glob("*.po")):
             catalog = i18n.load_po(po)
-            have = set(catalog) - {""}  # "" is the header
+            have = set(catalog) - {"", "translator-credits"}  # "" is the header; the credits are filled in by translators only
             self.assertEqual(wanted - have, set(), f"missing in {po.name}")
             self.assertEqual(have - wanted, set(), f"unused in {po.name}")
             nplurals = int(re.search(r"nplurals=(\d+)", catalog[""]).group(1))
