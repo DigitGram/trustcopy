@@ -448,6 +448,33 @@ class ConflictTests(Base):
         self.job([self.new], policy="newer")
         self.assertEqual(self.old.read_bytes(), b"new!")  # within 2 s but another size: not the same file, replaced (as rsync -u)
 
+    def test_filesystem_type_from_the_mount_table(self):
+        table = self.src / "mountinfo"
+        table.write_text(
+            "1 0 8:1 / / rw - ext4 /dev/sda1 rw\n"
+            "2 1 8:2 / /home rw - btrfs /dev/sda2 rw\n"
+            "3 1 8:17 / /media/u/STICK rw,nosuid - vfat /dev/sdb1 rw\n"
+            "4 1 8:33 / /media/u/My\\040Card rw shared:5 - exfat /dev/sdc1 rw\n"
+            "5 2 0:50 / /home/u/phone rw - fuse.sshfs host: rw\n"
+            "6 1 0:60 / /media/u/STICK rw - ext4 /dev/sdd1 rw\n"  # mounted later over the stick: hides it
+            "7 1 8:49 / /media/u/STICKY rw - ntfs3 /dev/sde1 rw\n")
+        kind = lambda path: core.fs_type(path, table)
+        self.assertEqual(kind("/etc/fstab"), "ext4")
+        self.assertEqual(kind("/home/u/a.txt"), "btrfs")
+        self.assertEqual(kind("/home/u/phone/DCIM/a.jpg"), "fuse.sshfs")  # the deepest mount wins
+        self.assertEqual(kind("/media/u/My Card/a.jpg"), "exfat")  # \040 is a space
+        self.assertEqual(kind("/media/u/STICK/a.jpg"), "ext4")  # the later of two mounts on one place
+        self.assertEqual(kind("/media/u/STICKY/a.jpg"), "ntfs3")  # STICK is not a prefix of STICKY
+        self.assertIsNone(core.fs_type("/", self.src / "missing"))
+
+    def test_precise_times_only_where_every_side_is_known_to_keep_them(self):
+        kinds = {"/a": "ext4", "/b": "btrfs", "/c": "vfat", "/d": None}
+        with mock.patch.object(core, "fs_type", side_effect=kinds.get):
+            self.assertTrue(core.precise_times("/a", "/b"))
+            self.assertFalse(core.precise_times("/a", "/c"))  # copying to a stick
+            self.assertFalse(core.precise_times("/c", "/a"))  # and back from it: the source time is rounded already
+            self.assertFalse(core.precise_times("/a", "/d"))  # unknown counts as imprecise
+
     def test_identical_file_is_asked_about_too(self):
         self.job([self.new], policy="overwrite")  # copystat makes mtime equal
         ask = mock.Mock(return_value=("skip", False))

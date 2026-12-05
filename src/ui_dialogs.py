@@ -41,11 +41,14 @@ def conflict_dialog(src, dst, respond):
         respond(key, remember.get_active())
         dialog.close()
 
+    subtitle_newer = _("Replaces it when the new file is newer")
+    if not core.precise_times(src, dst):  # a stick, a share or a phone on either side: say why a copy a second older still counts as the same
+        subtitle_newer += "\n" + _("Ignores time differences under 2 seconds, which some drives round away")
     choices = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)  # each answer says what it does
     for key, title, subtitle, icon, css in (
             ("keep_both", _("Keep both"), _("Saves the new file as “{name}”").format(name=desktop.shown(os.path.basename(core.free_name(dst)))), "edit-copy-symbolic", "accent"),
             ("skip", _("Skip"), _("Leaves the existing file as it is"), "media-skip-forward-symbolic", None),
-            ("newer", _("Overwrite if newer"), _("Replaces it only when the new file is more recent"), "document-open-recent-symbolic", None),
+            ("newer", _("Overwrite if newer"), subtitle_newer, "document-open-recent-symbolic", None),
             ("overwrite", _("Overwrite"), _("Replaces the existing file"), "edit-delete-symbolic", "error")):
         row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
         row.add_prefix(Gtk.Image(icon_name=icon, css_classes=[css] if css else []))
