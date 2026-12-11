@@ -1594,6 +1594,8 @@ class Settings(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         for name, path in (("CONFIG_FILE", self.tmp / "x" / "settings.json"), ("SCRIPTS_DIR", self.tmp / "scripts"),
+                           ("ACCELS_FILE", self.tmp / "nautilus" / "scripts-accels"),  # a reset rewrites the shortcuts too
+                           ("EXTENSION_FILE", self.tmp / "ext" / "trustcopy.py"), ("MENU_FILE", self.tmp / "data" / "menu.json"),
                            ("FORKS", {"nemo": self.tmp / "nemo", "caja": self.tmp / "caja"})):  # never the real folders
             patcher = mock.patch.object(desktop, name, path)
             patcher.start()
