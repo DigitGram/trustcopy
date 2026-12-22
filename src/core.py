@@ -1069,7 +1069,7 @@ class Job:
         """Copies fi to fo, to the end of fi or, with `left`, that many bytes. Verifying and moving flush in small steps and at the end, so a byte counts as done when it is on the target (a move deletes the source next, a verify reads the copy back). A plain copy fills the cache at full speed (the graph shows that) and _write flushes once at the end."""
         kernel = h is None and left is None and hasattr(os, "copy_file_range")  # in-kernel copy skips userspace (Linux only); hashing needs to see the bytes
         # syncing: _write flushes in these cases anyway (verifying, moving)
-        pending, step, last = 0, 4 << 20, time.monotonic()
+        pending, step, last = 0, SYNC_MIN, time.monotonic()
         while True:
             self._checkpoint()
             synced = False
