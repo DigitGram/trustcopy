@@ -560,7 +560,7 @@ class Panel(Adw.ApplicationWindow):
             kind = "paused" if job.paused else "verify" if job.check_pass else "copy"  # the colour of the step under way, the accent colour while paused
             for name in ("copy", "verify", "paused"):
                 (self.bar.add_css_class if name == kind else self.bar.remove_css_class)("k-bar-" + name)
-        else:
+        elif not job.paused:
             self.bar.pulse()
 
     def _show_steps(self, job):
