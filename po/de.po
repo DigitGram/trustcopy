@@ -472,6 +472,11 @@ msgid "same partition, nothing to copy"
 msgstr "gleiche Partition, nichts zu kopieren"
 
 #: src/core.py
+#, python-brace-format
+msgid "The target file system does not allow these characters in names: {chars}"
+msgstr "Das Zieldateisystem erlaubt diese Zeichen nicht in Namen: {chars}"
+
+#: src/core.py
 msgid "The target file system cannot store links"
 msgstr "Das Zieldateisystem kann keine Links speichern"
 

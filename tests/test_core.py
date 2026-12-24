@@ -635,6 +635,27 @@ class MoveTests(Base):
         with mock.patch.object(core.os, "symlink", side_effect=OSError(errno.EACCES, "Permission denied")):
             self.assertEqual(self.job([link], policy="overwrite").results[0].error, "Permission denied")  # any other reason stays as the system says it
 
+    def test_a_name_the_target_does_not_allow_says_so(self):
+        text = "The target file system does not allow these characters in names: "
+        real_mkdir, real_rename = os.mkdir, core.rename
+
+        def refusing(real, at):  # as FAT and exFAT do
+            def call(*args, **kw):
+                if str(args[at]).startswith(str(self.dst)) and set(os.path.basename(args[at])) & set(':?\n'):
+                    raise OSError(errno.EINVAL, "Invalid argument")
+                return real(*args, **kw)
+            return call
+
+        self.write("a:b?.txt", b"x"), self.write("tab\nle", b"x"), self.write("fine", b"x"), self.write("dir:/inside", b"x")
+        self.write("n" * 120 + ":", b"x")  # the temp file has only the start of the name: this one is refused at the rename, after the check
+        with mock.patch.object(core.os, "mkdir", refusing(real_mkdir, 0)), mock.patch.object(core, "rename", refusing(real_rename, 1)):
+            job = self.job(sorted(self.src.iterdir()))
+        self.assertEqual({os.path.basename(r.src)[:8]: r.error for r in job.results},
+                         {"a:b?.txt": text + "“:” “?”", "tab\nle": text + "“\\x0a”", "fine": "", "dir:": text + "“:”", "nnnnnnnn": text + "“:”"})
+        self.assertClean()
+        self.assertEqual(core._problem(OSError(errno.EINVAL, "Invalid argument"), "/x:y/plain"), "Invalid argument")  # another reason stays as the system says it
+        self.assertEqual(core._problem(OSError(errno.EACCES, "Permission denied"), "/x/a:b"), "Permission denied")
+
     def test_a_move_puts_the_new_name_on_the_disk_before_the_source_goes(self):
         events, real_fsync, real_unlink = [], os.fsync, os.unlink
         dst_dir = os.path.realpath(self.dst)

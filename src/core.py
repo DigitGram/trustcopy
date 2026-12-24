@@ -92,6 +92,14 @@ def _temp_path(path):
     return os.path.join(folder, f"{start}.{secrets.token_hex(4)}{PART}")
 
 
+def _problem(e, dst):
+    """The text for an OSError about `dst`. FAT and exFAT only say "Invalid argument" to a name they do not allow, which helps nobody."""
+    bad = sorted({c for c in os.path.basename(dst) if c < " " or c in '"*:<>?\\|'}) if e.errno == errno.EINVAL else ()
+    if bad:
+        return _("The target file system does not allow these characters in names: {chars}").format(chars=" ".join("“%s”" % (c if c.isprintable() else "\\x%02x" % ord(c)) for c in bad))
+    return e.strerror or str(e)
+
+
 def _reserve(fd, size, offset=0):
     """Claim the room for a file before writing it: a full target stops a 40 GB file at once, not after 40 GB.
     True if reserved. Only a full target and a file too big for the filesystem (over 4 GiB on FAT32, which would fail after 4 GiB,
@@ -597,7 +605,7 @@ class Job:
                     made.append((src, dst, (st.st_atime_ns, st.st_mtime_ns)))
                 except OSError as e:
                     bad.append(dst + os.sep)
-                    self.results.append(Result(src, dst, "failed", e.strerror or str(e)))
+                    self.results.append(Result(src, dst, "failed", _problem(e, dst)))
         return [p for p in plan if not p[1].startswith(tuple(bad))]
 
     def _finish_dirs(self, plan, made):
@@ -732,7 +740,7 @@ class Job:
         except Cancelled:
             return  # stays listed: _drop_unchecked removes the temp file
         except OSError as e:
-            result.status, result.error = "failed", e.strerror or str(e)
+            result.status, result.error = "failed", _problem(e, result.dst)
             with contextlib.suppress(OSError):
                 os.unlink(part)
         finally:
@@ -940,7 +948,7 @@ class Job:
                 digest, dst = self._copy_once(src, dst, kind, size, verify, defer=verify)
                 break
             except OSError as e:
-                error = e.strerror or str(e)
+                error = _problem(e, dst)
                 if e.errno in FULL:  # no cancel: the copies that are written still get their check and their name, as they would without verification
                     self.fatal = error
                     self._advance(weight)

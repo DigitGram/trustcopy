@@ -465,6 +465,11 @@ msgid "same partition, nothing to copy"
 msgstr "同一分区，无需复制"
 
 #: src/core.py
+#, python-brace-format
+msgid "The target file system does not allow these characters in names: {chars}"
+msgstr "目标文件系统不允许在名称中使用这些字符：{chars}"
+
+#: src/core.py
 msgid "The target file system cannot store links"
 msgstr "目标文件系统无法保存链接"
 
