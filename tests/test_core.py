@@ -869,6 +869,12 @@ class TerminalTests(Base):
         self.assertEqual(code, cli.OK)
         self.assertEqual(core.parse_sums("sha256", (self.dst / "sub" / "a.txt.sha256").read_text()), {"a.txt": hashlib.sha256(b"alpha").hexdigest()})
 
+    def test_a_skipped_question_is_no_success(self):
+        a = self.write("a.txt", b"new")
+        self.write("a.txt", b"old", self.dst)
+        code, text = self.run_cli("copy", "--to", str(self.dst), str(a))  # the rule is "ask", and there is no terminal
+        self.assertEqual((code, (self.dst / "a.txt").read_bytes(), "--on-conflict" in text), (cli.FAILED, b"old", True))
+
     def test_quiet_leaves_out_the_files_that_are_fine(self):
         a = self.write("a.txt", b"alpha")
         code, text = self.run_cli("copy", "-q", "--to", str(self.dst), str(a))

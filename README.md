@@ -204,7 +204,7 @@ trustcopy settings                                              # open the setti
 
 The destination is always the folder after `--to`, and everything else on the line is a source. The folder is copied *into*
 the destination: `~/Pictures/Holiday` ends up as `/media/maria/USB-Stick/Holiday`.
-Exit code: 0 done, 1 a file failed or the job was cancelled, 2 the command could not run.
+Exit code: 0 done; 1 a file failed, the job was cancelled, or a file was skipped because nobody could be asked; 2 the command could not run.
 
 ### Good to know
 

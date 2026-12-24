@@ -6,7 +6,7 @@ that both front ends share it.
 trustcopy.py picks this module for `copy` and `move` when a destination is given (--to), in a terminal as well as in a
 script; without one the window asks for the folder, and `paste` needs the clipboard, so it stays a window. The look
 follows install.sh: a banner, then one line per step with [✓] [✗] [!] [i] in front, no colours. Exit codes: 0 done,
-1 a file failed or the job was cancelled or stopped, 2 the command could not run.
+1 a file failed, a question could not be asked, or the job was cancelled or stopped, 2 the command could not run.
 
 shortcut: the labels of the tables (source, target, MISMATCH) are English in every language, as in cp and rsync; the
 sentences the window says too come from the translations. Upgrade if somebody asks for more.
@@ -154,6 +154,7 @@ class Screen:
 
     def __init__(self, job, move):
         self.job, self.on, self.move = job, sys.stderr.isatty(), move
+        self.unasked = False  # a file exists already and nobody could be asked
         self.lock = threading.Lock()
         self.start = time.monotonic()
 
@@ -181,6 +182,7 @@ class Screen:
     def ask(self, src, dst):
         """The job's conflict callback, in a worker thread. A terminal is asked; without one nobody can answer: skip."""
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            self.unasked = True
             return None
         keys = {"k": "keep_both", "s": "skip", "n": "newer", "o": "overwrite", "c": "cancel"}
         with self.lock:  # the bar stays away until the answer is in
@@ -278,6 +280,9 @@ def run(args):
     desktop.let_sleep(awake)
     screen.clear()
     code = _report(job, dest, args.quiet, time.monotonic() - screen.start)
+    if screen.unasked and not job.cancelled:  # not done as asked: a script that deletes the source next must not go on
+        _line(_("Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."), WARN)
+        code = max(code, FAILED)
     return max(code, _checksum_file(job, policy)) if job.sums else code
 
 

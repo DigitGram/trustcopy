@@ -48,7 +48,8 @@ Without `--to` the window asks for the folder, and `paste` always uses the windo
 `--` ends the options.
 
 With `--to` nothing opens a window, whether the output goes to a terminal, a file or a pipe, so scripts can rely on the exit code
-(`--gui` asks for the window).
+(`--gui` asks for the window). When a file already exists and no terminal is there to ask, it is skipped and the exit code is 1;
+`--on-conflict` sets a rule for that.
 
 ```sh
 trustcopy copy|move --to DESTINATION SOURCE...      # the general form: where it goes (--to), then what to take (one or more)

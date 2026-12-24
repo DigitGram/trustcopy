@@ -688,6 +688,10 @@ msgid "… and {n} more"
 msgstr "… i {n} więcej"
 
 #: src/cli.py
+msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
+msgstr "Istniejące pliki zostały pominięte, ponieważ nie było kogo zapytać. Wybierz regułę opcją --on-conflict."
+
+#: src/cli.py
 msgid "Reading checksums…"
 msgstr "Odczytywanie sum kontrolnych…"
 
