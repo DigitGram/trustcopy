@@ -913,7 +913,12 @@ class Job:
                 f.write(format_sums(self.sums, entries))
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(part, path)
+            while True:
+                try:
+                    rename(part, path, how in ("update", "overwrite"))
+                    break
+                except FileExistsError:  # appeared since the look above, from another job for example
+                    path = free_name(path)
         except OSError:
             with contextlib.suppress(OSError):
                 os.unlink(part)

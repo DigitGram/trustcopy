@@ -1252,28 +1252,6 @@ class TempFileTest(Base):
 class LateTargetTest(Base):
     """A file that appears at the target after the conflict check is never replaced: the new one goes beside it."""
 
-    def appearing(self, hook):
-        dst = self.dst
-
-        class Appearing(core.Job):
-            pass
-
-        def late(job, *args):
-            if not (dst / "f.txt").exists():
-                (dst / "f.txt").write_bytes(b"foreign")
-            return getattr(core.Job, hook)(job, *args)
-        setattr(Appearing, hook, late)
-        return Appearing
-
-    def check(self, job, status="verified"):
-        self.assertEqual([(Path(r.dst).name, r.status) for r in job.results], [("f (2).txt", status)])
-        self.assertEqual(((self.dst / "f.txt").read_bytes(), (self.dst / "f (2).txt").read_bytes()), (b"foreign", b"new"))
-        self.assertClean()
-
-    def reset(self):
-        for f in self.dst.iterdir():
-            f.unlink()
-
     def test_a_yes_for_one_source_is_none_for_its_twin(self):
         """Two sources of one name: the older one arrives between the decision for the newer one and its claim, and must not use its permission."""
         target = self.dst / "f"
@@ -1312,6 +1290,40 @@ class LateTargetTest(Base):
         job = self.job([self.write(name, b"new")], policy="keep_both")  # " (2)" does not fit
         self.assertEqual((job.failed, job.written), (1, 0))
         self.assertEqual([p.name for p in self.dst.iterdir()], [name])
+
+    def test_a_checksum_file_that_appears_meanwhile_stays(self):
+        job = self.job([self.write("a", b"a"), self.write("b", b"b")], sums="sha256")
+        real = core.format_sums
+
+        def slow(*args):
+            (self.dst / "SHA256SUMS").write_text("foreign")
+            return real(*args)
+
+        with mock.patch.object(core, "format_sums", slow):
+            path = job.write_sums(job.sum_entries(False))
+        self.assertEqual((Path(path).name, (self.dst / "SHA256SUMS").read_text()), ("SHA256SUMS (2)", "foreign"))
+
+    def appearing(self, hook):
+        dst = self.dst
+
+        class Appearing(core.Job):
+            pass
+
+        def late(job, *args):
+            if not (dst / "f.txt").exists():
+                (dst / "f.txt").write_bytes(b"foreign")
+            return getattr(core.Job, hook)(job, *args)
+        setattr(Appearing, hook, late)
+        return Appearing
+
+    def check(self, job, status="verified"):
+        self.assertEqual([(Path(r.dst).name, r.status) for r in job.results], [("f (2).txt", status)])
+        self.assertEqual(((self.dst / "f.txt").read_bytes(), (self.dst / "f (2).txt").read_bytes()), (b"foreign", b"new"))
+        self.assertClean()
+
+    def reset(self):
+        for f in self.dst.iterdir():
+            f.unlink()
 
     def test_a_copy_keeps_it(self):
         f = self.write("f.txt", b"new")
