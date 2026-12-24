@@ -929,6 +929,7 @@ class Panel(Adw.ApplicationWindow):
         job = self.job
         panel = Panel(self.get_application())
         panel.present()
+        panel.paths = self.paths  # the file list's search leaves out the folders above them
         panel.start([(r.src, r.dst) for r in job.results if r.status == "failed"], job.move, verify=job.verify, policy=job.policy, algo=job.algo, sums=job.sums,
                     replace={r.dst for r in job.results if r.kept}, dirs=job.dirs)
         self.retry.set_visible(False)
