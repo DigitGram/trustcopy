@@ -84,7 +84,7 @@ def descendants(widget):
 def child(tmp):
     """Runs one copy in a window and checks the window once the copy is over, again with step 2 picked."""
     sys.path.insert(0, str(SRC))
-    import desktop, ui_common as common, ui_dialogs as dialogs, ui_graph as graph, ui_gtk
+    import cli, desktop, ui_common as common, ui_dialogs as dialogs, ui_graph as graph, ui_gtk
     from ui_panel import Panel
     from gi.repository import Adw, GLib, Gtk
 
@@ -117,7 +117,7 @@ def child(tmp):
     assert Panel.row(rows, "a", two) is second and Panel.row(rows, "a", one) is first  # the next result takes the row that waits
     second.result = two
     assert Panel.row(rows, "a", two) is second and len(rows.entries) == 2 and first.key != second.key
-    assert common.outcome(NS(fatal="", cancelled=False, move=True, results=[NS(status="skipped")]), 0, [])[0] == sys.modules["i18n"]._("Skipped")  # moved onto itself: not "0 files moved"
+    assert cli.outcome(NS(fatal="", cancelled=False, move=True, results=[NS(status="skipped")]), 0, [])[0] == sys.modules["i18n"]._("Skipped")  # moved onto itself: not "0 files moved"
     assert common.rate(2 << 20, NS(secs=2.0)).endswith("/s") and common.rate(1000, NS(secs=1.0)) == "–"
     with tempfile.TemporaryDirectory() as d:  # the conflict dialog says how the new file differs from the existing one
         new, old = Path(d, "new"), Path(d, "old")
@@ -301,11 +301,11 @@ def child(tmp):
         Panel.count_wait(panel, time.monotonic() - 1)
         assert abs(panel.waited - waited) < 0.1, (flying, panel.waited)
     job = NS(fatal="", cancelled=False, move=True, results=[NS(status="verified"), NS(status="skipped")])
-    assert common.outcome(job, 1, [])[2] == "warning" and "skipped" in common.outcome(job, 1, [])[1], "a skipped file must keep the window open"
+    assert cli.outcome(job, 1, [])[2] == "warning" and "skipped" in cli.outcome(job, 1, [])[1], "a skipped file must keep the window open"
     job.results.pop()
-    assert common.outcome(job, 1, [])[2] == "success"
+    assert cli.outcome(job, 1, [])[2] == "success"
     for done, results in ((0, []), (2, [NS(status="verified"), NS(status="ok")])):  # nothing, or not everything, was checked: never "verified"
-        assert "verified" not in common.outcome(NS(fatal="", cancelled=False, move=False, results=results), done, [])[1], results
+        assert "verified" not in cli.outcome(NS(fatal="", cancelled=False, move=False, results=results), done, [])[1], results
     app, failures, opened = ui_gtk.App(), [], []
 
     def probe():

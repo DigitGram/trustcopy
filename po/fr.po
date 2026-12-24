@@ -581,19 +581,19 @@ msgstr "Encore 2 clics …"
 msgid "1 more click …"
 msgstr "Encore 1 clic …"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Newer"
 msgstr "Plus récent"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Older"
 msgstr "Plus ancien"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Larger"
 msgstr "Plus grand"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Smaller"
 msgstr "Plus petit"
 
@@ -669,7 +669,7 @@ msgstr "Ces fichiers se terminent par .trustpart. Ce sont des copies inachevées
 msgid "Delete"
 msgstr "Supprimer"
 
-#: src/ui_common.py
+#: src/cli.py
 #, python-brace-format
 msgid "… and {n} more"
 msgstr "… et {n} de plus"

@@ -572,19 +572,19 @@ msgstr "あと2回クリック …"
 msgid "1 more click …"
 msgstr "あと1回クリック …"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Newer"
 msgstr "新しい"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Older"
 msgstr "古い"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Larger"
 msgstr "大きい"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Smaller"
 msgstr "小さい"
 
@@ -656,7 +656,7 @@ msgstr "これらのファイルは .trustpart で終わります。クラッシ
 msgid "Delete"
 msgstr "削除"
 
-#: src/ui_common.py
+#: src/cli.py
 #, python-brace-format
 msgid "… and {n} more"
 msgstr "… ほか {n} 件"

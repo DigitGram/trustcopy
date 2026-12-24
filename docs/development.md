@@ -10,13 +10,13 @@ the `ui_*.py` modules only show it.
 
 ```
 src/trustcopy.py     entry point; picks the window or the terminal mode
-src/cli.py           the command line and the terminal mode (copy/move as text, no GTK)
+src/cli.py           the command line, the terminal mode (copy/move as text, no GTK) and the result summary
 src/core.py          the copy engine: verification, conflicts, pause, clean cancel (no GTK)
 src/desktop.py       settings, Files right-click entries, keyboard shortcuts, restarting the file managers (no GTK windows)
 src/ui_gtk.py        GTK 4 / libadwaita application and command line
 src/ui_panel.py      the job window (graph, bars); ui_files.py the file list window; ui_settings.py the settings window
 src/ui_graph.py      the speed graph: drawing and speed maths (pure cairo)
-src/ui_dialogs.py    conflict and warning dialogs; ui_common.py constants, formatters, result summary
+src/ui_dialogs.py    conflict and warning dialogs; ui_common.py constants and formatters
 src/ui_about.py      artwork of the About dialog (ui_about_art.py)
 src/about_info.py    the Troubleshooting and What's New pages of the About dialog (the same file in HashTally and NfoGlow)
 src/i18n.py          tiny gettext replacement that reads po/*.po directly

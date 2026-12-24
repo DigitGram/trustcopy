@@ -36,14 +36,13 @@ BANNER = r"""
 """
 TAGLINE = "Verified copying for Nautilus  ·  GPL-3.0-or-later"
 ALGO_NAMES = {"crc32": "CRC32", "sha256": "SHA-256"}
-POLICIES = ("ask", "skip", "keep_both", "newer", "overwrite")
 
 parser = argparse.ArgumentParser(prog="trustcopy", usage="%(prog)s copy|move --to DESTINATION SOURCE... [options]\n       %(prog)s paste [--to DESTINATION] | settings | integrate [--remove] | clean FOLDER... [--yes]")
 parser.add_argument("op", nargs="?", choices=["copy", "move", "paste", "settings"])
 parser.add_argument("--to", metavar="FOLDER", help="the destination folder, where the SOURCEs are put (copy/move asks if omitted; paste defaults to the current folder)")
 parser.add_argument("--gui", action="store_true", help="open the window even when started from a terminal")
 parser.add_argument("-q", "--quiet", action="store_true", help="in a terminal: no banner and only the files that are not fine")
-parser.add_argument("--on-conflict", choices=POLICIES, help="in a terminal: what to do with a file that exists (default: the setting; ask needs a terminal)")
+parser.add_argument("--on-conflict", choices=desktop.CONFLICTS, help="in a terminal: what to do with a file that exists (default: the setting; ask needs a terminal)")
 parser.add_argument("--no-verify", action="store_true", help="in a terminal: copy without the checksum check")
 parser.add_argument("--checksum-file", choices=tuple(core.SUM_ALGOS), metavar="KIND", help="in a terminal: also write a checksum file into the destination (%s; default: the setting)" % ", ".join(core.SUM_ALGOS))
 parser.add_argument("--no-checksum-file", action="store_true", help="in a terminal: no checksum file, whatever the setting says")
@@ -208,18 +207,19 @@ class Screen:
                     return keys[answer.lower()], answer.isupper()
 
 
-def _outcome(job, ok, bad):
-    """(title, text, marker) of the result line: the same words as the window's (ui_common.outcome)."""
+def outcome(job, ok, bad):
+    """(title, text, kind) of the result line for a finished job, for the terminal and the window: `ok` counts the files done, `bad` lists the failed
+    results, kind is "success", "warning" or "error"."""
     if job.fatal:
-        return _("Stopped"), desktop.shown(job.fatal), CROSS
+        return _("Stopped"), job.fatal, "error"
     if job.cancelled:
-        return _("Cancelled"), _n("{n} file was done before cancelling.", "{n} files were done before cancelling.", ok).format(n=ok), WARN
+        return _("Cancelled"), _n("{n} file was done before cancelling.", "{n} files were done before cancelling.", ok).format(n=ok), "warning"
     if bad:
-        return _("Finished with errors"), _n("{ok} file done, {bad} failed.", "{ok} files done, {bad} failed.", ok).format(ok=ok, bad=len(bad)), CROSS
-    if not ok and job.results:
+        return _("Finished with errors"), _n("{ok} file done, {bad} failed.", "{ok} files done, {bad} failed.", ok).format(ok=ok, bad=len(bad)), "error"
+    if not ok and job.results:  # every file was skipped: not a success, so no "done" sound and the window stays
         n = len(job.results)
-        return _("Skipped"), _n("{n} file skipped", "{n} files skipped", n).format(n=n), WARN
-    checked = bool(ok) and all(r.status == "verified" for r in job.results if r.status in ("ok", "verified"))
+        return _("Skipped"), _n("{n} file skipped", "{n} files skipped", n).format(n=n), "warning"
+    checked = bool(ok) and all(r.status == "verified" for r in job.results if r.status in ("ok", "verified"))  # a plain rename is not, nor is an empty job
     if job.move:
         text = (_n("{n} file moved and verified successfully", "{n} files moved and verified successfully", ok) if checked
                 else _n("{n} file moved successfully", "{n} files moved successfully", ok))
@@ -227,9 +227,9 @@ def _outcome(job, ok, bad):
         text = (_n("{n} file copied and verified successfully", "{n} files copied and verified successfully", ok) if checked
                 else _n("{n} file copied successfully", "{n} files copied successfully", ok))
     text = text.format(n=ok)
-    if skipped := sum(r.status == "skipped" for r in job.results):
-        return _("Done"), text + " · " + _n("{n} file skipped", "{n} files skipped", skipped).format(n=skipped), WARN
-    return _("Done"), text, TICK
+    if skipped := sum(r.status == "skipped" for r in job.results):  # files left behind: no clean success, so "Close on success" keeps the window
+        return _("Done"), text + " · " + _n("{n} file skipped", "{n} files skipped", skipped).format(n=skipped), "warning"
+    return _("Done"), text, "success"
 
 
 # --------------------------------------------------------------------------- the command
@@ -348,9 +348,9 @@ def _report(job, dest, quiet, seconds):
                 _line(f"target  {r.target}", indent=8)
     if results:
         print()
-    title, text, marker = _outcome(job, ok, bad)
+    title, text, kind = outcome(job, ok, bad)
     _rule()
-    _line(f"{title}  ·  {text}", marker)
+    _line(f"{title}  ·  {desktop.shown(text)}", {"success": TICK, "warning": WARN, "error": CROSS}[kind])
     done = sum(r.size for r in results if r.status in ("ok", "verified"))
     figures = [f"{_size(done)} in {_duration(seconds)}"]
     if speed := _rate(job.written, job.writing):

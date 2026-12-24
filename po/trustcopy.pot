@@ -582,19 +582,19 @@ msgstr ""
 msgid "1 more click …"
 msgstr ""
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Newer"
 msgstr ""
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Older"
 msgstr ""
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Larger"
 msgstr ""
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Smaller"
 msgstr ""
 
@@ -670,7 +670,7 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: src/ui_common.py
+#: src/cli.py
 #, python-brace-format
 msgid "… and {n} more"
 msgstr ""

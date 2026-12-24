@@ -572,19 +572,19 @@ msgstr "还需点击 2 次 …"
 msgid "1 more click …"
 msgstr "还需点击 1 次 …"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Newer"
 msgstr "更新"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Older"
 msgstr "更旧"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Larger"
 msgstr "更大"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Smaller"
 msgstr "更小"
 
@@ -656,7 +656,7 @@ msgstr "这些文件以 .trustpart 结尾。它们是因崩溃或断电而突然
 msgid "Delete"
 msgstr "删除"
 
-#: src/ui_common.py
+#: src/cli.py
 #, python-brace-format
 msgid "… and {n} more"
 msgstr "… 以及另外 {n} 个"

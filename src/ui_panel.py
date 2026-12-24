@@ -16,10 +16,11 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 import core
 import desktop
+from cli import ALGO_NAMES, outcome
 from i18n import _, _n
 from ui_graph import BLUE, GREEN, draw_badge, draw_curve, draw_grid, draw_title, plot, smoothed, soften
 from ui_files import ALL, FilesWindow
-from ui_common import AFTER, ALGO_NAMES, Entry, RESULT_ICONS, SUM_NAMES, WHEN, avg_read, avg_write, close_on_ctrl_w, fmt_duration, outcome, play_sound, power_due, pretty, rate, show_folder, to_paths, when_labels
+from ui_common import AFTER, Entry, RESULT_ICONS, SUM_NAMES, WHEN, avg_read, avg_write, close_on_ctrl_w, fmt_duration, play_sound, power_due, pretty, rate, show_folder, to_paths, when_labels
 from ui_dialogs import cleanup_dialog, confirm_always, conflict_dialog, power_dialog, sums_conflict_dialog, sums_gap_dialog
 
 

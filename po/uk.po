@@ -590,19 +590,19 @@ msgstr "Ще 2 кліки …"
 msgid "1 more click …"
 msgstr "Ще 1 клік …"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Newer"
 msgstr "Новіший"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Older"
 msgstr "Старіший"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Larger"
 msgstr "Більший"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Smaller"
 msgstr "Менший"
 
@@ -682,7 +682,7 @@ msgstr "Ці файли закінчуються на .trustpart. Це неза�
 msgid "Delete"
 msgstr "Видалити"
 
-#: src/ui_common.py
+#: src/cli.py
 #, python-brace-format
 msgid "… and {n} more"
 msgstr "… і ще {n}"

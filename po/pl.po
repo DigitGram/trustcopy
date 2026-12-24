@@ -590,19 +590,19 @@ msgstr "Jeszcze 2 kliknięcia …"
 msgid "1 more click …"
 msgstr "Jeszcze 1 kliknięcie …"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Newer"
 msgstr "Nowszy"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Older"
 msgstr "Starszy"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Larger"
 msgstr "Większy"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Smaller"
 msgstr "Mniejszy"
 
@@ -682,7 +682,7 @@ msgstr "Te pliki mają rozszerzenie .trustpart. To niedokończone kopie zadania 
 msgid "Delete"
 msgstr "Usuń"
 
-#: src/ui_common.py
+#: src/cli.py
 #, python-brace-format
 msgid "… and {n} more"
 msgstr "… i {n} więcej"

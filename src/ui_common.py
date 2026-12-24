@@ -14,7 +14,7 @@ from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango
 
 import core
 import desktop
-from i18n import N_, _, _n
+from i18n import N_, _
 
 
 APP_ID = "io.github.digitgram.TrustCopy"
@@ -24,7 +24,6 @@ WHEN = AFTER + ("suspend", "poweroff")  # the job window also offers to switch t
 ALGOS = tuple(core.ALGOS)
 SUM_NAMES = {"sha512": "SHA-512", "sha256": "SHA-256", "sha1": "SHA-1", "md5": "MD5", "crc32": "CRC32 (SFV)"}  # the kinds of checksum file, as the window names them
 SPEED_NAMES = {"sha512": "SHA-512", "sha256": "SHA-256", "sha1": "SHA-1", "md5": "MD5", "crc32": "CRC32"}  # the checksums of the speed test
-ALGO_NAMES = {"crc32": "CRC32", "sha256": "SHA-256"}
 STATUS = {  # Result.status: (icon, pill class, label, row tint)
     "verified": ("object-select-symbolic", "k-ok", N_("Verified"), ""),  # the usual case: only its word is green, the deviations stand out
     "copied": (None, "k-info", N_("Copied"), ""),  # written to its temp file, waiting for the check that gives it its name
@@ -175,35 +174,6 @@ class Entry(GObject.Object):
             return None, "k-wait", self.busy or _("Waiting"), "", ""
         icon, css, label, tint = STATUS[r.status]
         return icon, css, _(label), tint, r.error  # the error is the row's tooltip: a pill with it would be far too wide
-
-
-def outcome(job, ok, bad):
-    """(title, text, kind) of the result line for a finished job. `ok` counts the files done, `bad` lists the failed results."""
-    if job.fatal:
-        title, text, kind = _("Stopped"), job.fatal, "error"
-    elif job.cancelled:
-        title, kind = _("Cancelled"), "warning"
-        text = _n("{n} file was done before cancelling.", "{n} files were done before cancelling.", ok).format(n=ok)
-    elif bad:
-        title, kind = _("Finished with errors"), "error"
-        text = _n("{ok} file done, {bad} failed.", "{ok} files done, {bad} failed.", ok).format(ok=ok, bad=len(bad))
-    elif not ok and job.results:  # every file was skipped: not a success, so no "done" sound and the window stays
-        skipped = len(job.results)
-        title, kind = _("Skipped"), "warning"
-        text = _n("{n} file skipped", "{n} files skipped", skipped).format(n=skipped)
-    else:
-        title, kind = _("Done"), "success"
-        checked = bool(ok) and all(r.status == "verified" for r in job.results if r.status in ("ok", "verified"))  # a plain rename is not, nor is an empty job
-        if job.move:
-            text = (_n("{n} file moved and verified successfully", "{n} files moved and verified successfully", ok) if checked
-                    else _n("{n} file moved successfully", "{n} files moved successfully", ok))
-        else:
-            text = (_n("{n} file copied and verified successfully", "{n} files copied and verified successfully", ok) if checked
-                    else _n("{n} file copied successfully", "{n} files copied successfully", ok))
-        text = text.format(n=ok)
-        if skipped := sum(r.status == "skipped" for r in job.results):  # files left behind: no clean success, so "Close on success" keeps the window
-            text, kind = text + " · " + _n("{n} file skipped", "{n} files skipped", skipped).format(n=skipped), "warning"
-    return title, text, kind
 
 
 def play_sound(app, kind):

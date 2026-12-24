@@ -581,19 +581,19 @@ msgstr "Mais 2 cliques …"
 msgid "1 more click …"
 msgstr "Mais 1 clique …"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Newer"
 msgstr "Mais recente"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Older"
 msgstr "Mais antigo"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Larger"
 msgstr "Maior"
 
-#: src/ui_common.py
+#: src/cli.py
 msgid "Smaller"
 msgstr "Menor"
 
@@ -669,7 +669,7 @@ msgstr "Estes arquivos terminam em .trustpart. São cópias incompletas de uma t
 msgid "Delete"
 msgstr "Excluir"
 
-#: src/ui_common.py
+#: src/cli.py
 #, python-brace-format
 msgid "… and {n} more"
 msgstr "… e mais {n}"
