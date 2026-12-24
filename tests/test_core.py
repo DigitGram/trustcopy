@@ -1249,6 +1249,12 @@ class TempFileTest(Base):
         self.assertEqual((len(set(parts)), (self.dst / "f").read_bytes()), (2, b"A" * 5000))  # what was checked is what has the name
         self.assertClean()
 
+    def test_names_up_to_the_limit_of_the_filesystem_are_copied(self):
+        names = ["n" * 255, "ü" * 127, "録" * 85, "x" * 99 + "ü" * 70]  # 255, 254, 255 and 239 bytes; the last is cut within a letter
+        job = self.job([self.write(n, b"x") for n in names])
+        self.assertEqual(self.status(job), dict.fromkeys(names, "verified"))
+        self.assertClean()
+
 
 class CancelScanTest(Base):
     def test_a_cancel_stops_the_scan(self):

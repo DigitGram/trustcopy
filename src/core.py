@@ -62,10 +62,10 @@ except (OSError, AttributeError):
 
 def _temp_path(path):
     """A new name beside `path` for the file while it is written, such as "film.mkv.1f3a9c0d.trustpart": random, so jobs never share one and
-    nobody else's file is in the way, and with the real name, which tells what a leftover was.
-    shortcut: names within 19 bytes of the 255 limit fail (reported as an error), fix if it ever bites"""
+    nobody else's file is in the way, and with the start of the real name (100 bytes, so it always fits), which tells what a leftover was."""
     folder, name = os.path.split(path)
-    return os.path.join(folder, f"{name}.{secrets.token_hex(4)}{PART}")
+    start = os.fsencode(name)[:100].decode("utf-8", "ignore")  # "ignore": the cut may go through a letter
+    return os.path.join(folder, f"{start}.{secrets.token_hex(4)}{PART}")
 
 
 def _reserve(fd, size, offset=0):
