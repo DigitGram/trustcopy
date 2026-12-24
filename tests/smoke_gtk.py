@@ -134,7 +134,7 @@ def child(tmp):
             os.utime(old, (1000, 1000)) if _kind == "same" else os.utime(old, (9000, 9000))
     from ui_files import FilesWindow
     files = NS(query="", panel=NS(paths=["/home/ann/Trip", "/home/ann/b.txt"]), filter=MagicMock(), _show_nothing=lambda: None, refresh=lambda: None, _name=FilesWindow._name)
-    renamed = NS(src="/home/ann/Trip/2025/Sea.jpg", result=NS(status="verified", dst="/x/Sea (2).jpg"))
+    renamed = NS(src="/home/ann/Trip/2025/Sea.jpg", result=NS(status="verified", dst="/x/Sea (2).jpg"), text=None)
     hits = {}
     for text in ("sea", "TRIP/2025", "(2)", "ann", "jpgx"):  # the folders above the chosen ones are left out: "ann" would find every file
         FilesWindow._searched(files, NS(get_text=lambda: text))

@@ -166,6 +166,7 @@ class Entry(GObject.Object):
         self.src, self.size, self.pos, self.result = src, size, pos, result
         self.key = key or src  # its key in the job window's `entries`: the source, or (source, row) when the source is in the job once more
         self.busy = busy  # what is happening right now ("Copying", "Verifying")
+        self.text = None  # what the search of the file list looks through, built when it is first needed
 
     def status(self):
         """(icon, pill class, text, row tint, tooltip) for the current state."""

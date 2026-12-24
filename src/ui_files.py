@@ -121,7 +121,9 @@ class FilesWindow(Adw.Window):
 
     def _matches(self, entry):
         """By the file's name and the folders below the ones the job was given: with the whole path the user's own name would find every file."""
-        return not self.query or self.query in desktop.shown(os.path.join(os.path.dirname(entry.src)[self.skip:], self._name(entry))).casefold()
+        if self.query and entry.text is None:  # kept with the entry: with 100,000 files building it every second would hold the window
+            entry.text = desktop.shown(os.path.join(os.path.dirname(entry.src)[self.skip:], self._name(entry))).casefold()
+        return not self.query or self.query in entry.text
 
     def _searched(self, entry):
         self.query = entry.get_text().strip().casefold()
