@@ -142,7 +142,10 @@ class FilesWindow(Adw.Window):
 
     @staticmethod
     def _file(entry):
-        name, kind = desktop.shown(os.path.basename(entry.src)), kind_of(entry)
+        name, kind = os.path.basename(entry.src), kind_of(entry)
+        if kind in ("done", "verified") and (new := os.path.basename(entry.result.dst)) != name:  # beside a file of that name: which one is the copy must be visible
+            name = f"{name} → {new}"
+        name = desktop.shown(name)
         return name, ["dim-label"] if kind == "verified" else ["heading"] if kind in ("skipped", "failed") else [], desktop.shown(entry.src)
 
     @staticmethod
