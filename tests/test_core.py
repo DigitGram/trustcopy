@@ -132,10 +132,28 @@ class CopyTests(Base):
         self.assertEqual(seen[1], ("written", 1.0, True))
         self.assertEqual(seen[2], ("end of step 1", 1.0, True))  # writing is half of the units
         self.assertEqual(seen[3], ("start of step 2", 0.0, True))
+        self.assertEqual(job.work, (2 * 500_000 + 4 * core.FILE_COST, 0))  # two files, each written and read back
         self.assertEqual((job.step_fraction, job.step_left), (1.0, 0))  # the time remaining counts the step in view, not the whole job
         self.assertEqual(self.job([self.write("c.bin", b"c" * 99)], verify=False).step_fraction, 1.0)
         moved = self.job([self.write("d.bin", b"d" * 99)], move=True)  # a rename waits for no step 2
         self.assertEqual((moved.first_pass, moved.step_fraction), (moved.total, 1.0))
+
+    def test_the_work_left_counts_the_files_of_the_step(self):
+        seen = []
+
+        class Watch(core.Job):
+            def _transfer(self, *a):
+                seen.append((self.check_pass, self.work[1]))
+                return super()._transfer(*a)
+
+            def _check_one(self, *a):
+                seen.append((self.check_pass, self.work[1]))
+                super()._check_one(*a)
+
+        files = [self.write("a", b"a" * 1000), self.write("b", b"b" * 10)]
+        self.job([self.src / "gone", *files], job_class=Watch, workers=1)  # the refused one is no file of the job
+        cost = core.FILE_COST
+        self.assertEqual(seen, [(False, 1010 + 2 * cost), (False, 10 + cost), (True, 1010 + 2 * cost), (True, 10 + cost)])
 
     def test_copy_without_verify(self):
         data = os.urandom(5 << 20)

@@ -62,13 +62,13 @@ class Panel(Adw.ApplicationWindow):
         self.peek = False  # step 1 picked while verifying: the copy graph instead of the live read graph
         self.window = CALM  # seconds the speed is averaged over
         self.lead = None  # seconds before the first written byte: scanning and opening files are no speed, the graph starts after them
-        self.ticks, self.speed, self.t0 = 0, 0.0, 0.0
+        self.ticks, self.speed, self.pace, self.t0 = 0, 0.0, 0.0, 0.0  # pace: the speed with the cost of every file in it, for the time left
         self.live, self.waited = 0, 0.0  # live: ticks since bytes moved; waited: seconds spent on questions
         self.store, self.entries, self.listed, self.late_seen = Gio.ListStore.new(Entry), {}, 0, 0
         self.keys = {}  # source -> the keys of its rows in `entries`: one, or more when the source is in the job more than once
         self.busy, self.followed = {}, ""  # busy: source -> what its Status cell says now; followed: the file the list scrolled to last
         self.planned = False
-        self.last_done, self.last_t, self.seen_failed = 0, 0.0, 0
+        self.last_done, self.last_work, self.last_t, self.seen_failed = 0, 0, 0.0, 0
         self.paused, self.pause_t = 0.0, 0.0  # seconds spent paused, for the average speed
         self.complete = False  # the job ended without cancelling or a fatal error
         self.end = 0.0  # when the job ended: its clock stops there, so the times shown do not grow while the window stays open
@@ -492,9 +492,12 @@ class Panel(Adw.ApplicationWindow):
     def refresh(self, finished):
         job, now = self.job, time.monotonic()
         self.live += bool(job.done)
+        moved, work = job.moved, job.work[0]
         if not job.paused:  # while paused nothing moves: the speed, and with it the time remaining, stand still
-            self.speed = smoothed(self.speed, (job.moved - self.last_done) / max(now - self.last_t, 0.001), self.live)  # everything that moved: writing and checking
-        self.last_done, self.last_t = job.moved, now
+            secs = max(now - self.last_t, 0.001)
+            self.speed = smoothed(self.speed, (moved - self.last_done) / secs, self.live)  # everything that moved: writing and checking
+            self.pace = smoothed(self.pace, (work - self.last_work) / secs, self.live)
+        self.last_done, self.last_work, self.last_t = moved, work, now
         frac = job.step_fraction  # each step fills its bar from 0 to 100%
 
         if job.check_pass and not self.reading:
@@ -626,9 +629,8 @@ class Panel(Adw.ApplicationWindow):
     def _show_figures(self, job):
         """The heading's subtitle and the time left; they change once per second."""
         self._show_info(job)
-        left = job.step_left  # of the step in view, like the bar: the read-backs of step 2 are not timed at the write speed
-        # shortcut: the estimate counts bytes only, so it is far too low for thousands of tiny files; upgrade if that bites
-        self.eta.set_label(_("{t} left").format(t=fmt_duration(left / self.speed)) if self.speed > 1024 and job.total else "")
+        left = job.work[1]  # of the step in view, like the bar: the read-backs of step 2 are not timed at the write speed
+        self.eta.set_label(_("{t} left").format(t=fmt_duration(left / self.pace)) if self.pace > 1024 and job.total else "")
         self.bytes.set_label(_("{a} of {b}").format(a=GLib.format_size(int(job.step_fraction * job.size)), b=GLib.format_size(job.size)) if job.size else "")  # _() outside the f-string: xgettext skips f-strings
         if self.files_win.get_visible():
             self.files_win.refresh()

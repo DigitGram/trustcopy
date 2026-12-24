@@ -48,6 +48,9 @@ RELEASE_NOTES = {
 CHUNK = 1 << 20  # small enough for a smooth progress bar even on slow network shares
 SYNC_MIN, SYNC_MAX = 1 << 20, 32 << 20  # flush after this much: about 0.2 s of data, within these limits. The page cache swallows the first gigabytes, the graph and the ETA would show RAM speed
 RETRIES = 3
+# What opening, flushing and renaming one file costs, as the bytes a drive moves in that time: measured on an NVMe SSD, and about right for sticks and hard disks,
+# which are slower at both. shortcut: too much for a slow network share, where the time left starts too high; measure the cost during the job if that bites.
+FILE_COST = 512 << 10
 PART = ".trustpart"  # the ending of every temp file, see _temp_path
 FICLONE = 0x40049409
 SPARSE_MIN = 1 << 20  # a file is looked at for holes from this size, and when at least this much of it is one
@@ -445,6 +448,7 @@ class Job:
         self.workers = workers or (1 if any(_rotational(s) or _rotational(os.path.dirname(d))
                                             for s, d in self.items) else 4)
         self.done = self.count = self.size = 0
+        self._refused = self._check_count = 0  # results that were there before the first file; the files of step 2
         self.written, self.readback = 0, 0  # bytes written / read back for verification ...
         self.writing, self.reading = Clock(), Clock()  # ... and the time each took: write and read speed
         self._later = 0  # units of the started files that wait for step 2: they are not part of step 1
@@ -522,6 +526,12 @@ class Job:
         """Bytes the step under way still has to move: the time remaining follows the bar, which fills per step."""
         done, size = self._step
         return max(size - done, 0)
+    @property
+    def work(self):
+        """(done, left) for the time remaining, in bytes with FILE_COST for every file: thousands of tiny files take time, though they hold next to nothing."""
+        written, checked = len(self.results) - self._refused, len(self.late)
+        files = self._check_count - checked if self.check_pass else self.count - written
+        return self.moved + (written + checked) * FILE_COST, self.step_left + max(files, 0) * FILE_COST
     # the read-backs that files in flight were promised while verification was on and that switching it off will skip: until a file
     # is written they still sit in the total, and would halve the bar
     _dropping = property(lambda self: 0 if self.verify else self._later - self._checks)
@@ -549,7 +559,7 @@ class Job:
             files = sorted((p for p in plan if p[2] != "dir"), key=lambda p: (os.path.basename(p[0]).casefold(), p[0]))  # A-Z, as listed
             self.files = files
             self._sources = {name_key(p[0]) for p in files}
-            self.count = len(files)
+            self.count, self._refused = len(files), len(self.results)
             self.size = sum(size for _, _, kind, size in files if kind == "file")  # bytes of data to copy
             self._unstarted = self.size
             self.fatal = self._missing_room(files)  # nothing is written to a target that cannot hold it
@@ -711,7 +721,7 @@ class Job:
         if not (self._to_check or late):
             return
         with self._progress_lock:  # the figures are set before the phase shows, so a tick never sees step 2 with step 1's base
-            self.check_base = self.done
+            self.check_base, self._check_count = self.done, len(self._to_check) + len(late)
             self._committed += 2 * sum(r.size for r in late)  # source and copy are both read
         if self.verify:  # switched off meanwhile: the waiting copies are put in place unchecked, and there is no step 2 to show
             self.stage, self.check_pass = "verify", True
