@@ -563,7 +563,14 @@ class MoveTests(Base):
         self.assertEqual((job.failed, job.written), (0, 0))  # a rename writes no data
 
     def test_a_move_that_cannot_rename_for_another_reason_than_the_filesystem_fails_and_keeps_the_source(self):
-        with mock.patch.object(core, "rename", side_effect=PermissionError(errno.EACCES, "Permission denied")):
+        real = core.rename
+
+        def refuse(a, b, replace):
+            if a.endswith(core.PART):  # a copy would get its name
+                return real(a, b, replace)
+            raise PermissionError(errno.EACCES, "Permission denied")
+
+        with mock.patch.object(core, "rename", refuse):
             job = self.job([self.write("a", b"x")], move=True, workers=1)  # copying instead would be a silent change of method
         self.assertEqual(self.status(job), {"a": "failed"})
         self.assertTrue((self.src / "a").exists() and not (self.dst / "a").exists())
