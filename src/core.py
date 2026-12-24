@@ -1099,6 +1099,7 @@ class Job:
                         raise bad
                 with contextlib.suppress(OSError):  # best effort: FAT/SMB reject some metadata
                     shutil.copystat(src, part)
+                    self._drop_foreign_ids(src, part)
                 if dst in self._deferred:
                     return "", dst  # phase 2 checks the temp file and renames it
             dst = self._put(part, dst)
@@ -1110,12 +1111,19 @@ class Job:
             self.phases.pop(src, None)
         return hexdigest, dst
 
+    @staticmethod
+    def _drop_foreign_ids(src, part):
+        """A set-user-ID or set-group-ID program of somebody else must not run with the rights of whoever copied it: cp -p drops these bits too."""
+        old, new = os.stat(src), os.stat(part)
+        if new.st_mode & (stat.S_ISUID | stat.S_ISGID) and (old.st_uid, old.st_gid) != (new.st_uid, new.st_gid):
+            os.chmod(part, stat.S_IMODE(new.st_mode) & ~(stat.S_ISUID | stat.S_ISGID))
+
     def _write(self, src, part, size, verify, tick):
         main = self._hasher() if verify else None
         side = SUM_ALGOS[self.sums][0]() if self.sums else None  # this file keeps the choice made now
         h = _Tee(main, side) if side else main  # with a checksum file there is no reflink and no kernel copy: the bytes must be seen
-        # created with the source's mode (less the umask), as cp does: a private file must not be readable by others while it is written
-        with open(src, "rb") as fi, open(part, "xb", opener=lambda path, flags: os.open(path, flags, stat.S_IMODE(os.fstat(fi.fileno()).st_mode))) as fo:
+        # created with the source's rights (less the umask), as cp does: a private file must not be readable by others while it is written
+        with open(src, "rb") as fi, open(part, "xb", opener=lambda path, flags: os.open(path, flags, os.fstat(fi.fileno()).st_mode & 0o777)) as fo:
             if self.move:
                 self._stamps[part] = _stamp(os.fstat(fi.fileno()))
             if h is None:  # speed boost: instant reflink on btrfs/XFS

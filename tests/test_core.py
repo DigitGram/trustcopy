@@ -1399,6 +1399,21 @@ class DamagedPlanTests(Base):
         for folder in (self.dst, self.dst / "new"):
             self.assertIn((str(folder), True), flushed)  # while the source was still there
 
+    def test_a_copy_of_somebody_elses_program_loses_its_set_user_id(self):
+        f = self.write("tool", b"x")
+        f.chmod(0o6755)
+        mode = lambda: stat.S_IMODE((self.dst / "tool").stat().st_mode)
+        self.job([f])
+        self.assertEqual(mode(), 0o6755)  # one's own: as cp -p does
+        real = os.stat
+
+        def stat_as_root(path, *args, **kw):
+            st = real(path, *args, **kw)
+            return types.SimpleNamespace(st_mode=st.st_mode, st_uid=0, st_gid=0) if path == str(f) else st
+        with mock.patch.object(core.os, "stat", stat_as_root):
+            core.Job._drop_foreign_ids(str(f), str(self.dst / "tool"))
+        self.assertEqual(mode(), 0o755 if os.geteuid() else 0o6755)
+
 
 class TempFileTest(Base):
     def test_a_foreign_part_file_is_neither_used_nor_deleted(self):
