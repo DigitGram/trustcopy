@@ -584,6 +584,7 @@ class Job:
         plan = []
 
         def walk(src, dst):
+            self._checkpoint()
             try:
                 st = os.lstat(src)
                 mode = st.st_mode

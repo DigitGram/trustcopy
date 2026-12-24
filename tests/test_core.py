@@ -1230,6 +1230,26 @@ class PlantedPartTest(Base):
         self.assertClean()
 
 
+class CancelScanTest(Base):
+    def test_a_cancel_stops_the_scan(self):
+        for i in range(200):
+            self.write(f"d/{i % 10}/{i}", b"x")
+        job = core.Job(core.items_for([str(self.src / "d")], str(self.dst)))
+        seen, real = [], os.lstat
+
+        def lstat(path, *args, **kw):
+            seen.append(path)
+            if len(seen) == 20:
+                job.cancel()
+            return real(path, *args, **kw)
+
+        with mock.patch.object(core.os, "lstat", lstat):
+            job.run()
+        self.assertLess(len(seen), 25)  # at most what it was busy with
+        self.assertEqual((job.finished, job.cancelled, job.fatal, job.results), (True, True, "", []))
+        self.assertEqual(list(self.dst.iterdir()), [])
+
+
 class RetryMoveTest(Base):
     def test_a_retried_move_removes_the_folders_the_first_run_left(self):
         self.write("album/cd1/a.flac", b"a")
