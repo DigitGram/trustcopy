@@ -317,6 +317,7 @@ class Panel(Adw.ApplicationWindow):
             self.job.sums = self.sums_algo if button.get_active() else None
 
     def toggle_files(self, *a):
+        self.files_win.search.set_search_mode(False)
         self.files_win.show_kind(ALL)
         self.files_win.refresh()
         self.files_win.present()

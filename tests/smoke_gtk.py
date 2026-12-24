@@ -31,6 +31,15 @@ def problems(panel):
     panel.files_win.refresh()
     if panel.files_win.tab_labels["all"].get_label().split()[-1] != str(len(panel.entries)):
         found.append(f"the file window's tabs or footer are off: {panel.files_win.tab_labels['all'].get_label()!r}")
+    files = panel.files_win
+    files._find()
+    files.entry.set_text("no such file")
+    files._searched(files.entry)  # the entry itself waits for a pause in the typing
+    if files.shown.get_n_items() or not files.nothing.get_visible() or files.tab_labels["all"].get_label().split()[-1] != "0":
+        found.append("a search without a hit still shows files, or does not say that there are none")
+    panel.toggle_files()
+    if files.query or files.nothing.get_visible() or files.shown.get_n_items() != len(panel.entries):
+        found.append("opening the file window again keeps the old search")
     if any(e.result and e.result.status == "copied" for e in panel.entries.values()):
         found.append("a row still says Copied for a copy that was thrown away")
     if any(w.get_visible() for w in (panel.top,)):  # the bar, the figures and the file in flight sit inside it
@@ -123,6 +132,14 @@ def child(tmp):
         for _kind in ("same", "good", "bad"):  # builds with each of the three hints
             dialogs.conflict_dialog(str(new), str(old), lambda *a: None)
             os.utime(old, (1000, 1000)) if _kind == "same" else os.utime(old, (9000, 9000))
+    from ui_files import FilesWindow
+    files = NS(query="", panel=NS(paths=["/home/ann/Trip", "/home/ann/b.txt"]), filter=MagicMock(), _show_nothing=lambda: None, refresh=lambda: None, _name=FilesWindow._name)
+    renamed = NS(src="/home/ann/Trip/2025/Sea.jpg", result=NS(status="verified", dst="/x/Sea (2).jpg"))
+    hits = {}
+    for text in ("sea", "TRIP/2025", "(2)", "ann", "jpgx"):  # the folders above the chosen ones are left out: "ann" would find every file
+        FilesWindow._searched(files, NS(get_text=lambda: text))
+        hits[text] = FilesWindow._matches(files, renamed)
+    assert list(hits.values()) == [True, True, True, False, False], hits
     pick = sys.modules["ui_panel"].shown_file
     assert pick({"big.iso": "copy", "a.sfv": "copy"}, "copy", "a.sfv") == "big.iso"  # the last one started is not the one that runs longest
     assert pick({"x.mkv": "verify", "big.iso": "copy"}, "copy", "x.mkv") == "big.iso" and pick({}, "copy", "last.bin") == "last.bin"

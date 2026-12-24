@@ -10,7 +10,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
 
 import desktop
 from i18n import _
@@ -30,9 +30,11 @@ class FilesWindow(Adw.Window):
     def __init__(self, panel):
         super().__init__(title=_("Files"), default_width=860, default_height=480)  # on its own, not transient: only a window of its own has minimize and maximize
         self.panel, self.kind, self.hover = panel, ALL, False  # hover: the list does not follow the job while the pointer is over it, so scrolling by hand works
+        self.query = ""  # what the search looks for, in lower case; "" shows every file
         self.set_hide_on_close(True)
-        self.filter = Gtk.CustomFilter.new(lambda entry: self.kind == ALL or kind_of(entry) == self.kind)
-        self.table = Gtk.ColumnView(model=Gtk.NoSelection(model=Gtk.FilterListModel(model=panel.store, filter=self.filter)),
+        self.filter = Gtk.CustomFilter.new(lambda entry: (self.kind == ALL or kind_of(entry) == self.kind) and self._matches(entry))
+        self.shown = Gtk.FilterListModel(model=panel.store, filter=self.filter)
+        self.table = Gtk.ColumnView(model=Gtk.NoSelection(model=self.shown),
                                     show_row_separators=True, css_classes=["data-table", "k-table"])
         self.sums = []  # the two checksum columns: their titles name the algorithm
         for title, bind, xalign, props in ((_("Status"), self._status, 0.0, {"fixed_width": self._status_width()}), (_("Source file"), self._file, 0.0, {"expand": True}),
@@ -70,8 +72,24 @@ class FilesWindow(Adw.Window):
         footer = Gtk.Box(margin_start=12, margin_end=12, margin_top=8, margin_bottom=8, spacing=12)
         footer.append(self.summary)
 
-        page = Adw.ToolbarView(content=scroll)
-        page.add_top_bar(Adw.HeaderBar(title_widget=switch))
+        self.entry = Gtk.SearchEntry(placeholder_text=_("Search files"), width_request=320)
+        self.entry.connect("search-changed", self._searched)
+        self.search = Gtk.SearchBar(child=self.entry)
+        self.search.connect_entry(self.entry)  # Escape closes the bar and empties it
+        find = Gtk.ToggleButton(icon_name="edit-find-symbolic", tooltip_text=_("Search files"))
+        find.bind_property("active", self.search, "search-mode-enabled", GObject.BindingFlags.BIDIRECTIONAL)
+        keys = Gtk.ShortcutController()
+        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>f"), action=Gtk.CallbackAction.new(self._find)))
+        self.add_controller(keys)
+        self.nothing = Gtk.Label(label=_("No files found"), can_target=False, visible=False, css_classes=["title-4", "dim-label"])
+        self.shown.connect("items-changed", lambda *a: self._show_nothing())
+        content = Gtk.Overlay(child=scroll)
+        content.add_overlay(self.nothing)
+        header = Adw.HeaderBar(title_widget=switch)
+        header.pack_start(find)
+        page = Adw.ToolbarView(content=content)
+        page.add_top_bar(header)
+        page.add_top_bar(self.search)
         page.add_bottom_bar(footer)
         self.set_content(page)
         self.refresh()
@@ -90,11 +108,31 @@ class FilesWindow(Adw.Window):
         self.buttons[kind].set_active(True)  # also when called from outside: opening the window always starts on "All"
         self.filter.changed(Gtk.FilterChange.DIFFERENT)
 
+    def _find(self, *args):
+        self.search.set_search_mode(True)
+        self.entry.grab_focus()
+        return True
+
+    def _show_nothing(self):
+        self.nothing.set_visible(bool(self.query) and not self.shown.get_n_items())
+
+    def _matches(self, entry):
+        """By the file's name and the folders below the ones the job was given: with the whole path the user's own name would find every file."""
+        return not self.query or self.query in desktop.shown(os.path.join(os.path.dirname(entry.src)[self.skip:], self._name(entry))).casefold()
+
+    def _searched(self, entry):
+        self.query = entry.get_text().strip().casefold()
+        folders = [os.path.dirname(os.path.abspath(p)) for p in self.panel.paths or ()]
+        self.skip = len(os.path.commonpath(folders).rstrip("/")) + 1 if folders else 0
+        self.filter.changed(Gtk.FilterChange.DIFFERENT)
+        self._show_nothing()
+        self.refresh()
+
     def refresh(self):
-        """The tabs' counts and the footer; the job window calls it once a second and when the job ends."""
-        p, entries = self.panel, self.panel.entries.values()
+        """The tabs' counts, of the hits during a search, and the footer; the job window calls it once a second and when the job ends."""
+        p, entries = self.panel, [e for e in self.panel.entries.values() if self._matches(e)]
         counts = Counter(kind_of(e) for e in entries)
-        counts[ALL] = len(p.entries)
+        counts[ALL] = len(entries)
         for key, label in self.tab_labels.items():
             label.set_label(f"{label.words} {counts[key]}")
         job = getattr(p, "job", None)
@@ -109,7 +147,7 @@ class FilesWindow(Adw.Window):
 
     def follow(self, entry):
         """Scroll so that the file in progress is the second last row: the one after it shows too. Only the unfiltered list follows."""
-        if self.get_visible() and self.kind == ALL and not self.hover:
+        if self.get_visible() and self.kind == ALL and not self.query and not self.hover:
             self.table.scroll_to(min(entry.pos + 1, len(self.panel.store) - 1), None, Gtk.ListScrollFlags.NONE, None)
 
     # -- the cells
@@ -141,11 +179,15 @@ class FilesWindow(Adw.Window):
         return f"●  {text}", [css if entry.busy else LOOK.get(css, "dim-label")], tip  # the tip of a failed file is the reason
 
     @staticmethod
-    def _file(entry):
-        name, kind = os.path.basename(entry.src), kind_of(entry)
-        if kind in ("done", "verified") and (new := os.path.basename(entry.result.dst)) != name:  # beside a file of that name: which one is the copy must be visible
+    def _name(entry):
+        name = os.path.basename(entry.src)
+        if kind_of(entry) in ("done", "verified") and (new := os.path.basename(entry.result.dst)) != name:  # beside a file of that name: which one is the copy must be visible
             name = f"{name} → {new}"
-        name = desktop.shown(name)
+        return name
+
+    @staticmethod
+    def _file(entry):
+        name, kind = desktop.shown(FilesWindow._name(entry)), kind_of(entry)
         return name, ["dim-label"] if kind == "verified" else ["heading"] if kind in ("skipped", "failed") else [], desktop.shown(entry.src)
 
     @staticmethod

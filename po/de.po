@@ -537,6 +537,14 @@ msgid "All"
 msgstr "Alle"
 
 #: src/ui_files.py
+msgid "Search files"
+msgstr "Dateien suchen"
+
+#: src/ui_files.py
+msgid "No files found"
+msgstr "Keine Dateien gefunden"
+
+#: src/ui_files.py
 msgid "Show in folder"
 msgstr "Ordner anzeigen"
 

@@ -52,7 +52,7 @@ months later.
 
 - **Verified copies.** Each copy is read back from the disk and compared; a bad one never replaces your old file and is reported. Choose CRC32 (fast, default) or SHA-256.
 - **Safe moves.** A source is deleted only after its own copy has been verified.
-- **A live view.** Three steps (Copying, Verifying, Done), a speed graph, time remaining, and a file list with a status per file.
+- **A live view.** Three steps (Copying, Verifying, Done), a speed graph, time remaining, and a file list with a status per file that you can search.
 - **No half-written files.** A cancel or a power cut never leaves a damaged file under its real name.
 - **A checksum file, if you want one.** Tick *Checksum file* in the window (or switch it on in the settings) and the target folder gets a `SHA256SUMS` (or SHA-512, SHA-1, MD5, SFV) listing every copied file, ready for [HashTally](https://github.com/DigitGram/hashtally) or `sha256sum -c`.
 - **Conflicts handled your way.** Ask each time (keep both, skip, overwrite if newer, overwrite), or set a rule. The dialog compares the two files for you (same size and time, newer or older, larger or smaller).

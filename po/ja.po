@@ -528,6 +528,14 @@ msgid "All"
 msgstr "すべて"
 
 #: src/ui_files.py
+msgid "Search files"
+msgstr "ファイルを検索"
+
+#: src/ui_files.py
+msgid "No files found"
+msgstr "ファイルが見つかりません"
+
+#: src/ui_files.py
 msgid "Show in folder"
 msgstr "フォルダーで表示"
 
