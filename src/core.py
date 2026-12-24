@@ -687,7 +687,7 @@ class Job:
         result = Result(src, dst, status, error, size, digest, source=source, target=target)
         self.results.append(result)
         with self._progress_lock:
-            if dst in self._deferred:  # written to its temp file and hashed on the way: phase 2 reads it back
+            if status == "copied":  # written to its temp file and hashed on the way: phase 2 reads it back
                 self._to_check.append((result, *self._deferred.pop(dst)))
                 self._checks += size
             else:  # nothing waits for step 2
