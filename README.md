@@ -210,7 +210,7 @@ Exit code: 0 done; 1 a file failed, the job was cancelled, or a file was skipped
 
 - Linux only. Symlinks are copied as links; devices, sockets and pipes are not copied (listed as failed).
 - Ownership is not preserved (like plain `cp`); permissions, times and xattrs are.
-- After a hard stop (crash, power cut) an unfinished copy (`name.1f3a9c0d.trustpart`) can be left behind. After the next copy into that folder the window offers to delete such leftovers, and `trustcopy clean FOLDER` does it from a terminal (it lists them first and asks; `--yes` skips the question).
+- After a hard stop (crash, power cut) an unfinished copy (`name.1f3a9c0d.trustpart`) can be left behind. After the next copy into that folder the window offers to delete such leftovers, and `trustcopy clean FOLDER` does it from a terminal (it lists them first and asks; `--yes` skips the question). Neither does so while another copy is running.
 - Read-back verification cannot catch a cheap USB stick whose controller confirms a flush it has not done. For a copy that must
   not fail there: eject, plug it in again and check it with a hash file ([HashTally](https://github.com/DigitGram/hashtally)).
 

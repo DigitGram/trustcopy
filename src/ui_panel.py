@@ -889,14 +889,15 @@ class Panel(Adw.ApplicationWindow):
 
     def look_for_leftovers(self, job):
         """After a job: unfinished copies (names ending in .trustpart) in the folders it wrote to come from an earlier job that stopped suddenly. Only when no
-        other job runs or waits, whose own temp files look just the same. In a thread: a slow network folder must not hold the window."""
+        other job runs or waits, here or in a terminal, whose own temp files look just the same. In a thread: a slow network folder must not hold the window."""
         app = self.get_application()
         if app.running or app.waiting:
             return
         folders = {os.path.dirname(r.dst) for r in job.results} | {self.dest}
 
         def scan():
-            if found := core.find_leftovers(folders):
+            found = core.find_leftovers(folders)
+            if found and not core.job_running():  # asked after the search: a job that starts now has none of these files
                 GLib.idle_add(self.offer_sweep, found)
 
         threading.Thread(target=scan, daemon=True).start()

@@ -172,6 +172,25 @@ def _make_target(path):
     return parents
 
 
+def _job_lock():
+    """The lock every running job shares, on this very file: job_running() sees it from any process, and the kernel drops it with the process, so a
+    crash leaves none behind. None where that does not work (some network homes): the job runs all the same."""
+    with contextlib.suppress(OSError):
+        f = open(__file__, "rb")
+        fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return f
+
+
+def job_running():
+    """True while a job runs in any TrustCopy of this installation: its temp files look just like leftovers."""
+    with contextlib.suppress(OSError), open(__file__, "rb") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
 TIME_FUZZ_NS = 2_000_000_000  # FAT stores file times in 2-second steps: a copy of a copy there is not older
 PRECISE_TIMES = {"ext4", "btrfs", "xfs", "zfs", "f2fs", "bcachefs", "tmpfs"}  # file times to the nanosecond: the tolerance applies, but needs no hint
 
@@ -383,7 +402,7 @@ def free_name(path, claimed=()):
 
 def find_leftovers(folders, deep=False):
     """The unfinished copies (`name.1f3a9c0d.trustpart`) a hard stop left in `folders`, as sorted (path, size). `deep`: the folders below them too.
-    Links are never followed, and a folder is never a leftover. Only call it while no job writes there: a running job's temp files look the same."""
+    Links are never followed, and a folder is never a leftover. Ask job_running() afterwards: a running job's temp files look the same."""
     found, todo = [], list(folders)
     while todo:
         try:
@@ -570,6 +589,7 @@ class Job:
         made = []
         plan = []
         parents = set()  # the folders above the target folders this job had to create
+        lock = _job_lock()
         try:
             plan = self._scan(parents)
             plan = self._make_dirs(plan, made)
@@ -598,6 +618,8 @@ class Job:
         finally:
             self._drop_unchecked()
             self._finish_dirs(plan, made)
+            if lock:
+                lock.close()
             self.finished = True
 
     def _missing_room(self, files):

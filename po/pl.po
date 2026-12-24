@@ -700,6 +700,10 @@ msgid "TrustCopy cannot open a window here, as there is no display. With --to it
 msgstr "TrustCopy nie może tu otworzyć okna, ponieważ nie ma ekranu. Z opcją --to kopiuje i przenosi bez okna."
 
 #: src/cli.py
+msgid "Another copy or move is running, and its temporary files look the same. Try again when it is done."
+msgstr "Trwa inne kopiowanie lub przenoszenie, a jego pliki tymczasowe wyglądają tak samo. Spróbuj ponownie po jego zakończeniu."
+
+#: src/cli.py
 msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
 msgstr "Istniejące pliki zostały pominięte, ponieważ nie było kogo zapytać. Wybierz regułę opcją --on-conflict."
 

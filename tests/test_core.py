@@ -1286,6 +1286,20 @@ class LeftoverTests(Base):
         self.assertEqual(self.paths(core.find_leftovers([str(self.dst)], deep=True)),
                          ["a.bin.trustpart", "link.bin.trustpart", "sub/deeper/b.bin.TRUSTPART"])  # only the planted ones
 
+    def test_another_process_sees_that_a_job_runs(self):
+        look = f"import sys; sys.path.insert(0, {str(SRC)!r}); import core; print(core.job_running())"
+        seen = []
+
+        class Watch(core.Job):
+            def _write(job, *args):
+                seen.append(subprocess.run([sys.executable, "-c", look], capture_output=True, text=True).stdout.strip())
+                return super()._write(*args)
+        self.job([self.write("c.txt", b"data")], job_class=Watch)
+        self.assertEqual(seen, ["True"])
+        with mock.patch.object(core, "open", side_effect=OSError(errno.ENOENT, "the program was replaced"), create=True):
+            self.assertIsNone(core._job_lock())  # no lock is no reason to refuse a job
+            self.assertFalse(core.job_running())
+
 
 class CleanCommandTests(Base):
     def run_clean(self, *argv, tty=False, answer=""):
@@ -1297,6 +1311,9 @@ class CleanCommandTests(Base):
     def setUp(self):
         super().setUp()
         self.part = self.write("x.bin" + core.PART, b"half", self.dst)
+        patch = mock.patch.object(core, "job_running", return_value=False)  # a job of another test, or of a second test run, may still hold the lock
+        self.running = patch.start()
+        self.addCleanup(patch.stop)
 
     def test_nothing_to_clean(self):
         self.part.unlink()
@@ -1318,6 +1335,10 @@ class CleanCommandTests(Base):
         self.assertTrue(self.part.exists())
         self.assertEqual(self.run_clean(str(self.dst), tty=True, answer="y")[0], cli.OK)
         self.assertFalse(self.part.exists())
+
+    def test_nothing_is_deleted_while_a_job_runs(self):
+        self.running.return_value = True
+        self.assertEqual((self.run_clean("--yes", str(self.dst))[0], self.part.exists()), (cli.USAGE, True))
 
     def test_a_missing_folder_is_a_usage_error(self):
         self.assertEqual(self.run_clean(str(self.dst / "missing"))[0], cli.USAGE)

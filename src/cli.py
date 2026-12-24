@@ -132,6 +132,8 @@ def clean(argv):
         return OK
     for path, size in found:
         _line(f"{_size(size):>9}  {desktop.shown(path)}")
+    if core.job_running():
+        return _fail(_("Another copy or move is running, and its temporary files look the same. Try again when it is done."))
     print()
     _line(_n("{n} unfinished copy found", "{n} unfinished copies found", len(found)).format(n=len(found)), WARN)
     if not args.yes:
