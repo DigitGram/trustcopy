@@ -83,6 +83,14 @@ def show_folder(folder, parent=None):
         Gtk.FileLauncher.new(folder).launch(parent, None, lambda l, res: l.launch_finish(res))
 
 
+def close_on_ctrl_w(window, allowed=lambda: True):
+    """Ctrl+W closes the window, as everywhere in GNOME, whenever `allowed()` says so."""
+    keys = Gtk.ShortcutController()
+    keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>w"),
+                                   action=Gtk.CallbackAction.new(lambda *a: allowed() and window.close() or True)))
+    window.add_controller(keys)
+
+
 def leftover_rows(found, limit=4, hint=20):
     """What the clean-up dialog lists, from (path, size) pairs: (the folder when they all lie in one, else None; rows of (name, folder to show beside
     the name, size, real path); None or (how many more, their size, the next `hint` names for a tooltip)). Beyond `limit` (+1: "and 1 more" never

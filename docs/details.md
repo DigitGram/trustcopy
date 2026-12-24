@@ -28,7 +28,9 @@ Reference for the things the [README](../README.md) only sums up.
 
 ## Keyboard shortcuts
 
-Optional, off by default, and for Nautilus only (Nemo and Caja overwrite their key files on quit). They work in Files windows,
+Ctrl+W closes a TrustCopy window. In a job window it does nothing while the job runs or waits, so a slip cancels nothing.
+
+The shortcuts for the right-click entries are optional, off by default, and for Nautilus only (Nemo and Caja overwrite their key files on quit). They work in Files windows,
 next to its own Ctrl+C / Ctrl+X / Ctrl+V: **Ctrl+Alt+C** copy to…, **Ctrl+Alt+X** move to…, **Ctrl+Alt+V** paste from
 clipboard. The pencil beside a key lets you press another one (Esc cancels, Backspace restores the default). The keys are
 written between two `# TrustCopy…` lines of `~/.config/nautilus/scripts-accels`, which Files reads at start (the settings

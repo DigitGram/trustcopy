@@ -14,7 +14,7 @@ import core
 import desktop
 import i18n
 from i18n import _
-from ui_common import AFTER, ALGOS, CONFLICTS, after_labels
+from ui_common import AFTER, ALGOS, CONFLICTS, after_labels, close_on_ctrl_w
 from ui_dialogs import confirm_always, speed_dialog, warning_dialog
 
 
@@ -38,6 +38,7 @@ class Settings(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(Adw.HeaderBar(title_widget=Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.WIDE)))
         self.set_content(view)
+        close_on_ctrl_w(self)
 
     def _copying_group(self):
         verify = self.switch(_("Verify files after copying"), _("Reads every copy back from the disk and compares checksums."), "verify")

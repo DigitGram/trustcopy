@@ -14,7 +14,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
 
 import desktop
 from i18n import _
-from ui_common import ALGO_NAMES, STATUS, show_folder
+from ui_common import ALGO_NAMES, STATUS, close_on_ctrl_w, show_folder
 
 ALL = "all"
 KINDS = {"verified": "verified", "ok": "done", "skipped": "skipped", "failed": "failed"}  # Result.status -> tab; the rest is still to do or under way
@@ -80,7 +80,9 @@ class FilesWindow(Adw.Window):
         find.bind_property("active", self.search, "search-mode-enabled", GObject.BindingFlags.BIDIRECTIONAL)
         keys = Gtk.ShortcutController()
         keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>f"), action=Gtk.CallbackAction.new(self._find)))
+        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("Escape"), action=Gtk.CallbackAction.new(lambda *a: self.search.set_search_mode(False) or True)))  # also from the list
         self.add_controller(keys)
+        close_on_ctrl_w(self)
         self.nothing = Gtk.Label(label=_("No files found"), can_target=False, visible=False, css_classes=["title-4", "dim-label"])
         self.shown.connect("items-changed", lambda *a: self._show_nothing())
         content = Gtk.Overlay(child=scroll)
