@@ -13,6 +13,7 @@ sentences the window says too come from the translations. Upgrade if somebody as
 """
 import argparse
 import os
+import select
 import shutil
 import sys
 import threading
@@ -179,6 +180,15 @@ class Screen:
                 sys.stderr.write("\r\033[K")
                 sys.stderr.flush()
 
+    def _answer(self):
+        """A line from the terminal, or None at its end and once the job is cancelled: Ctrl+C only reaches the main thread, input() would not notice it."""
+        print("      > ", end="", flush=True)
+        while not select.select([sys.stdin], [], [], 0.2)[0]:
+            if self.job.cancelled:
+                return None
+        line = os.read(sys.stdin.fileno(), 1024)  # not sys.stdin: a second line it buffers would be invisible to select
+        return line.decode(errors="replace").strip() if line else None
+
     def ask(self, src, dst):
         """The job's conflict callback, in a worker thread. A terminal is asked; without one nobody can answer: skip."""
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
@@ -200,9 +210,8 @@ class Screen:
             _line(f"[k] {both}   [s] {skip}   [n] {newer}   [o] {over}   [c] {cancel}", indent=6)
             _line(f"a capital letter: {every}", indent=6)
             while True:
-                try:
-                    answer = input("      > ").strip()
-                except (EOFError, KeyboardInterrupt):
+                answer = self._answer()
+                if answer is None:
                     return "cancel", False
                 if answer[:1].lower() in keys and len(answer) == 1:
                     print()

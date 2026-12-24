@@ -907,6 +907,34 @@ class ProgramTests(Base):
         self.assertEqual(done.returncode, 1)
         self.assertRegex(done.stderr, "no display|needs GTK 4")
 
+    def test_ctrl_c_at_the_question_cancels(self):
+        a = self.write("a.txt", b"new")
+        self.write("a.txt", b"old", self.dst)
+        own_terminal = "import fcntl, os, sys, termios; fcntl.ioctl(0, termios.TIOCSCTTY, 0); os.execv(sys.argv[1], sys.argv[1:])"  # Ctrl+C is the terminal's
+        for keys, code, content in ((b"\x03", 1, b"old"), (b"o\n", 0, b"new")):
+            tty, inside = os.openpty()
+            with subprocess.Popen([sys.executable, "-c", own_terminal, *self.command("copy", "--to", self.dst, a)], env=self.env,
+                                  stdin=inside, stdout=inside, stderr=inside, start_new_session=True) as program:
+                watchdog = threading.Timer(10, program.kill)  # a program that ignores the key ends with -9
+                watchdog.start()
+                os.close(inside)
+                text = b""
+                while b"      > " not in text:
+                    text += os.read(tty, 65536)  # raises when the program ends without a question
+                os.write(tty, keys)
+                while self.drain(tty):
+                    pass
+                self.assertEqual((program.wait(), (self.dst / "a.txt").read_bytes()), (code, content), text.decode(errors="replace"))
+                watchdog.cancel()
+
+    @staticmethod
+    def drain(tty):
+        try:
+            return os.read(tty, 65536)
+        except OSError:  # EIO: the program has ended
+            os.close(tty)
+            return b""
+
 
 class HashSpeedTests(unittest.TestCase):
     def test_every_algorithm_of_both_lists_gets_a_speed(self):
