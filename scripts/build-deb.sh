@@ -73,7 +73,7 @@ Description: Verified copying and moving for the Files right-click menu
 CONTROL
 
 # the right-click entries are the user's files: the first start of the program creates them, the removal of the package deletes
-# those that carry our marker line (nothing else) in the home of every user
+# them in the home of every user
 cat > "$D/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
@@ -93,16 +93,10 @@ case "$1" in
   remove|upgrade|deconfigure) rm -rf /usr/share/trustcopy/__pycache__ ;;
 esac
 if [ "$1" = remove ]; then   # not on an upgrade: the entries stay and keep working
-  MARKER='# Written by TrustCopy from its settings, replaced or deleted whenever they change'
-  getent passwd | while IFS=: read -r _ _ uid _ _ home _; do
+  # the program takes its entries, shortcuts and extension away itself, as each user: root would follow links planted in a home
+  getent passwd | while IFS=: read -r user _ uid _ _ home _; do
     [ "$uid" -ge 1000 ] 2>/dev/null && [ -d "$home" ] || continue
-    for dir in "$home/.local/share/nautilus/scripts" "$home/.local/share/nemo/scripts" "$home/.config/caja/scripts"; do
-      [ -d "$dir" ] || continue
-      find "$dir" -maxdepth 2 -type f \( -name 'TrustCopy: *' -o -path "$dir/TrustCopy/*" \) 2>/dev/null | while IFS= read -r f; do
-        [ "$(sed -n 2p "$f" 2>/dev/null)" = "$MARKER" ] && rm -f "$f"
-      done
-      rmdir "$dir/TrustCopy" 2>/dev/null || true
-    done
+    runuser -u "$user" -- env -i HOME="$home" PATH=/usr/bin:/bin /usr/bin/python3 -B /usr/share/trustcopy/trustcopy.py integrate --remove </dev/null || true
   done
 fi
 exit 0

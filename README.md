@@ -140,7 +140,7 @@ The package installs for all users, below `/usr`. The right-click entries sit in
 package cannot write to: TrustCopy creates them when you open it for the first time (find it in the Activities overview);
 restart the file manager (`nautilus -q`) if it asks. Do not combine it with the install script above: use one of them.
 
-To remove it, run `sudo apt remove trustcopy`. That also deletes the right-click entries of all users (only files
+To remove it, run `sudo apt remove trustcopy`. That also deletes the right-click entries and keyboard shortcuts of all users (only what
 TrustCopy wrote). Your settings in `~/.config/trustcopy` are kept; delete that folder too if you want them gone
 (`apt purge` leaves your home folder alone).
 

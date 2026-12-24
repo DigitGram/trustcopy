@@ -266,6 +266,8 @@ def _apply_extension(on):
         write_atomic(EXTENSION_FILE, "#!/usr/bin/python3\n" + MARKER + "\n" + EXTENSION_SOURCE.read_text())
     else:
         MENU_FILE.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):  # install.sh keeps the program there; with the .deb nothing else is in it
+            MENU_FILE.parent.rmdir()
         if _ours(EXTENSION_FILE):
             EXTENSION_FILE.unlink()
     return None

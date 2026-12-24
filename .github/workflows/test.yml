@@ -60,7 +60,18 @@ jobs:
           ls "$HOME/.local/share/nautilus/scripts"/TrustCopy* >/dev/null
       - name: remove and purge leave nothing behind
         run: |
+          useradd -m ann
+          runuser -u ann -- env -i HOME=/home/ann python3 -B - <<'PY'
+          import sys
+          sys.path.insert(0, "/usr/share/trustcopy")
+          import desktop
+          assert desktop.set_option("shortcuts", True) is None  # writes the entries as well
+          assert desktop.ACCELS_FILE.exists() and list(desktop.SCRIPTS_DIR.iterdir())
+          assert desktop._apply_extension(True) is None
+          desktop.SCRIPTS_DIR.joinpath("mine").write_text("a script of the user")
+          PY
           apt-get remove -y trustcopy
+          test "$(find /home/ann/.local /home/ann/.config -type f ! -path '*/.config/trustcopy/*')" = /home/ann/.local/share/nautilus/scripts/mine
           test ! -e /usr/share/trustcopy
           test ! -e /usr/bin/trustcopy
           apt-get purge -y trustcopy
