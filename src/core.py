@@ -50,7 +50,7 @@ FICLONE = 0x40049409
 SPARSE_MIN = 1 << 20  # a file is looked at for holes from this size, and when at least this much of it is one
 FALLOC_FL_KEEP_SIZE = 1  # claim the clusters only: mode 0 makes FAT write the whole file full of zeros first
 FULL = {errno.ENOSPC, errno.EDQUOT}  # the disk or the user's quota: every following file would fail too
-NO_SYNC = {errno.EINVAL, errno.ENOTSUP, errno.ENOSYS}  # a file system that cannot flush
+UNSUPPORTED = {errno.EINVAL, errno.ENOTSUP, errno.ENOSYS}  # what a file system answers that cannot flush, or rename without replacing
 NO_KERNEL_COPY = {errno.EXDEV, errno.ENOSYS, errno.EINVAL, errno.EOPNOTSUPP}
 
 try:  # the raw call, not os.posix_fallocate: glibc emulates it by writing every block when the filesystem has none (SMB, FUSE)
@@ -58,6 +58,27 @@ try:  # the raw call, not os.posix_fallocate: glibc emulates it by writing every
     _fallocate.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int64, ctypes.c_int64]
 except (OSError, AttributeError):
     _fallocate = None
+try:  # Python has no rename that refuses to replace
+    _renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+    _renameat2.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+except (OSError, AttributeError):
+    _renameat2 = None
+AT_FDCWD, RENAME_NOREPLACE = -100, 1
+
+
+def rename(src, dst, replace):
+    """os.replace, or without `replace` a rename that raises FileExistsError when `dst` exists, checked by the kernel in the same step.
+    shortcut: a filesystem that cannot do that (NFS, some FUSE mounts) gets a look right before the rename; a file born in between is lost."""
+    if replace:
+        return os.replace(src, dst)
+    if _renameat2:
+        if _renameat2(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE) == 0:
+            return
+        if (code := ctypes.get_errno()) not in UNSUPPORTED:
+            raise OSError(code, os.strerror(code), src, None, dst)
+    if os.path.lexists(dst):
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), dst)
+    os.rename(src, dst)
 
 
 def _temp_path(path):
@@ -121,7 +142,7 @@ def _sync_dir(path):
     try:
         os.fsync(fd)
     except OSError as e:
-        if e.errno not in NO_SYNC:  # some FUSE/SMB mounts cannot flush a folder; there is nothing better to do
+        if e.errno not in UNSUPPORTED:  # some FUSE/SMB mounts cannot flush a folder; there is nothing better to do
             raise
     finally:
         os.close(fd)
@@ -400,6 +421,7 @@ class Job:
 
     def __init__(self, items, move=False, verify=True, policy="ask", ask=None, workers=None, algo="crc32", replace=(), dirs=(), sums=None):
         """policy: ask | skip | keep_both | newer | overwrite. algo: a key of ALGOS. replace: targets that are bad copies of an earlier run.
+        The job adds the existing files that the conflict rule or the user lets it replace; nothing else is ever replaced.
         dirs: source folders of that earlier run, which a move empties and removes.
         ask(src, dst) -> (policy, remember) | None; it runs in a worker thread and may block."""
         self.move, self.verify, self.policy, self.ask = move, verify, policy, ask
@@ -809,8 +831,12 @@ class Job:
         if policy == "newer":  # with the conflict dialog's tolerance: FAT, exFAT and NTFS round the time down, so a copy there does not count as older
             age = s.st_mtime_ns - d.st_mtime_ns  # within it a different size still counts, but only when the target is not the newer one:
             update = age >= TIME_FUZZ_NS or (0 <= age < TIME_FUZZ_NS and s.st_size != d.st_size)  # a rounded copy is never newer than its source
-            return (dst, False) if update else (None, False)
-        return dst, policy == "keep_both"
+            if not update:
+                return None, False
+        if policy == "keep_both":
+            return dst, True
+        self.replace.add(dst)
+        return dst, False
 
     # --- the checksum file: collected after the job, the window and the terminal decide what goes in -----------------------------
     def sum_files(self):
@@ -892,7 +918,7 @@ class Job:
         return path
 
     def _transfer(self, src, dst, kind, size, weight, verify):
-        """Returns (status, error, digest, target): Only Cancelled escapes."""
+        """Returns (status, error, digest, target): the target is another name when a file has appeared at `dst`. Only Cancelled escapes."""
         if self.move:
             renamed = self._rename(src, dst, weight)
             if renamed:
@@ -918,13 +944,21 @@ class Job:
         return ("verified" if digest else "ok"), "", digest, dst
 
     def _put(self, path, dst):
-        """Gives a finished temp file, or the source of a move, its name and returns that name."""
-        # shortcut: a file that appears at dst after the conflict check (a share, a colleague) is replaced without asking
-        os.replace(path, dst)
+        """Gives a finished temp file, or the source of a move, its name and returns that name. A file that has appeared at `dst` since the
+        conflict check, which may be hours ago, stays: the new one goes beside it as "name (2)"."""
+        target = dst
+        while True:
+            try:
+                rename(path, target, dst in self.replace)
+                break
+            except FileExistsError:
+                with self._claim_lock:
+                    target = free_name(dst, self._claimed)
+                    self._claimed.add(name_key(target))
         for known in (self._sums, self._stamps):
             if path in known:
-                known[dst] = known.pop(path)
-        return dst
+                known[target] = known.pop(path)
+        return target
 
     def _release(self, src, dst):
         """The end of a move that copied: the source goes only once the copy's name is on the disk, and only while it is
@@ -1043,7 +1077,7 @@ class Job:
                         fo.flush()
                         os.fsync(fo.fileno())
                     except OSError as e:
-                        if e.errno not in NO_SYNC:
+                        if e.errno not in UNSUPPORTED:
                             raise
                         # shortcut: a target that cannot flush (some FUSE/SMB mounts) is trusted as unflushed, upgrade if one loses data
         if side:

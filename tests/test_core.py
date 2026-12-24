@@ -563,14 +563,7 @@ class MoveTests(Base):
         self.assertEqual((job.failed, job.written), (0, 0))  # a rename writes no data
 
     def test_a_move_that_cannot_rename_for_another_reason_than_the_filesystem_fails_and_keeps_the_source(self):
-        real = os.replace
-
-        def refuse(a, b):
-            if not str(a).endswith(core.PART):
-                raise PermissionError(errno.EACCES, "Permission denied")
-            return real(a, b)
-
-        with mock.patch("os.replace", refuse):
+        with mock.patch.object(core, "rename", side_effect=PermissionError(errno.EACCES, "Permission denied")):
             job = self.job([self.write("a", b"x")], move=True, workers=1)  # copying instead would be a silent change of method
         self.assertEqual(self.status(job), {"a": "failed"})
         self.assertTrue((self.src / "a").exists() and not (self.dst / "a").exists())
@@ -719,14 +712,14 @@ class MoveTests(Base):
 class CrossDevice:
     """Makes the plain rename of a move fail like it does between two disks."""
     def __enter__(self):
-        real = os.replace
+        real = core.rename
 
-        def replace(a, b):
-            if str(a).endswith(core.PART):
-                return real(a, b)
+        def rename(a, b, replace):
+            if a.endswith(core.PART):
+                return real(a, b, replace)
             raise OSError(errno.EXDEV, "cross-device")
 
-        self.patch = mock.patch.object(core.os, "replace", replace)
+        self.patch = mock.patch.object(core, "rename", rename)
         return self.patch.__enter__()
 
     def __exit__(self, *exc):
@@ -1254,6 +1247,75 @@ class TempFileTest(Base):
         job = self.job([self.write(n, b"x") for n in names])
         self.assertEqual(self.status(job), dict.fromkeys(names, "verified"))
         self.assertClean()
+
+
+class LateTargetTest(Base):
+    """A file that appears at the target after the conflict check is never replaced: the new one goes beside it."""
+
+    def appearing(self, hook):
+        dst = self.dst
+
+        class Appearing(core.Job):
+            pass
+
+        def late(job, *args):
+            if not (dst / "f.txt").exists():
+                (dst / "f.txt").write_bytes(b"foreign")
+            return getattr(core.Job, hook)(job, *args)
+        setattr(Appearing, hook, late)
+        return Appearing
+
+    def check(self, job, status="verified"):
+        self.assertEqual([(Path(r.dst).name, r.status) for r in job.results], [("f (2).txt", status)])
+        self.assertEqual(((self.dst / "f.txt").read_bytes(), (self.dst / "f (2).txt").read_bytes()), (b"foreign", b"new"))
+        self.assertClean()
+
+    def reset(self):
+        for f in self.dst.iterdir():
+            f.unlink()
+
+    def test_a_copy_keeps_it(self):
+        f = self.write("f.txt", b"new")
+        for policy in ("ask", "overwrite", "newer", "skip"):  # there was no conflict to apply the rule to
+            with self.subTest(policy=policy):
+                self.check(self.job([f], job_class=self.appearing("_write"), policy=policy))
+                self.reset()
+        self.check(self.job([f], job_class=self.appearing("_write"), verify=False), "ok")
+
+    def test_a_move_keeps_it(self):
+        f = self.write("f.txt", b"new")
+        self.check(self.job([f], job_class=self.appearing("_transfer"), move=True), "ok")  # a rename
+        self.assertFalse(f.exists())
+        self.reset()
+        self.write("f.txt", b"new")
+        with CrossDevice():
+            self.check(self.job([f], job_class=self.appearing("_write"), move=True))
+        self.assertFalse(f.exists())
+
+    def test_a_filesystem_without_the_atomic_rename_keeps_it_too(self):
+        def refuse(*args):
+            ctypes.set_errno(errno.EINVAL)
+            return -1
+
+        f = self.write("f.txt", b"new")
+        for renameat2 in (refuse, None):
+            with self.subTest(renameat2=renameat2), mock.patch.object(core, "_renameat2", renameat2):
+                self.check(self.job([f], job_class=self.appearing("_write")))
+                self.reset()
+                self.assertEqual(self.status(self.job([f])), {"f.txt": "verified"})  # nothing in the way: the plain name
+                self.reset()
+
+    def test_a_file_the_user_agreed_to_replace_is_replaced(self):
+        self.write("f.txt", b"old", base=self.dst)
+        job = self.job([self.write("f.txt", b"new")], ask=lambda src, dst: ("overwrite", False))
+        self.assertEqual(self.status(job), {"f.txt": "verified"})
+        self.assertEqual([(p.name, p.read_bytes()) for p in self.dst.iterdir()], [("f.txt", b"new")])
+
+    def test_the_checksum_file_lists_the_name_the_copy_got(self):
+        for verify in (True, False):
+            job = self.job([self.write("f.txt", b"new")], job_class=self.appearing("_write"), verify=verify, sums="sha256")
+            self.assertEqual((job.sum_gap()[0], job.sum_entries(False)), ([], {"f (2).txt": hashlib.sha256(b"new").hexdigest()}))
+            self.reset()
 
 
 class CancelScanTest(Base):
