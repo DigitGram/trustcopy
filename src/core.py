@@ -27,12 +27,15 @@ except ImportError:
 
 from i18n import _
 
-__version__ = "1.6"
+__version__ = "1.7"
 AUTHOR = "DigitGram"
 COPYRIGHT = "© 2026 DigitGram"
 # What's New in the About dialog: the notes of this version (AppStream markup: <p>, <ul>/<ol> with <li>, <em>, <code>), in English.
 # A version without an entry shows no such page, so a release that forgets it shows nothing stale.
 RELEASE_NOTES = {
+    "1.7": "<p>A file that another program puts in the target folder during a copy is no longer replaced: it stays, and the copy is saved "
+           "as “name (2)”. The file list shows the new name.</p>"
+           "<p>Files with very long names can be copied, and Cancel and Pause also work while TrustCopy is still counting files.</p>",
     "1.6": "<p>“Overwrite if newer” no longer copies every file again on USB sticks and SD cards. FAT stores file times "
            "in 2-second steps, so times less than 2 seconds apart now count as the same, as the conflict dialog already showed them. "
            "A file whose size changed is still replaced.</p>"
