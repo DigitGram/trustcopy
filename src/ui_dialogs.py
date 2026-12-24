@@ -322,7 +322,7 @@ def weekly_update_check(window):
     def work():
         try:
             found = desktop.newer_release()
-        except (OSError, ValueError, KeyError):
+        except Exception:  # noqa: BLE001 - offline, an odd answer, ...: next week again
             return
         if found:
             desktop.update_found = found
