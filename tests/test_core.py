@@ -1112,6 +1112,13 @@ class SumsFileTests(Base):
             job.write_sums(entries)
         self.assertEqual([p.name for p in self.dst.iterdir()], ["#a"])
 
+    def test_an_update_replaces_the_entry_in_its_other_spelling(self):
+        a, b = self.write("a.txt", b"new"), self.write("b.txt", b"b")
+        (self.dst / "SHA256SUMS").write_text(f"{'0' * 64}  ./a.txt\n{'1' * 64}  ./other.txt\n")
+        job, entries = self.sums("sha256", [a, b])
+        text = Path(job.write_sums(entries, "update")).read_text()
+        self.assertEqual(core.parse_sums("sha256", text), {**entries, "./other.txt": "1" * 64})  # a line of another file stays as it was written
+
     def test_a_file_that_cannot_be_read_is_named(self):
         a, b = self.write("a.txt", b"a"), self.write("b.txt", b"b")
         job = self.job([a, b], sums="sha256", move=True)  # only renamed: read afterwards

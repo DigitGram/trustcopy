@@ -945,7 +945,8 @@ class Job:
                 if old is None:  # a line that is no entry (BSD style, armor, ...) would be lost: a file of its own instead
                     how = "keep_both"
                 else:
-                    entries = {**old, **entries}
+                    # "./a" (as `find` writes it) and "a" are one file: a stale line of the other spelling would fail the next check
+                    entries = {**{p: digest for p, digest in old.items() if p in entries or os.path.normpath(p) not in entries}, **entries}
             if how == "keep_both":
                 path = free_name(path)
         part = _temp_path(path)
