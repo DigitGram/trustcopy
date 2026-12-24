@@ -661,6 +661,10 @@ msgstr "删除"
 msgid "… and {n} more"
 msgstr "… 以及另外 {n} 个"
 
+#: src/trustcopy.py
+msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
+msgstr "此处没有显示器，TrustCopy 无法打开窗口。使用 --to 可在没有窗口的情况下复制和移动。"
+
 #: src/cli.py
 msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
 msgstr "由于无法询问用户，已跳过现有文件。请使用 --on-conflict 选择规则。"

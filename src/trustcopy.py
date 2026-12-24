@@ -43,6 +43,8 @@ def main():
         import ui_gtk  # imported late: the commands above work without GTK
     except (ImportError, ValueError):  # python3-gi, GTK 4 or libadwaita >= 1.5 missing
         return _("TrustCopy needs GTK 4 with libadwaita 1.5 or newer (python3-gi, gir1.2-adw-1).")
+    if not ui_gtk.Gdk.Display.get_default():  # the window would fail, and the exit code would still be 0
+        return _("TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one.")
     return ui_gtk.App().run(sys.argv)
 
 

@@ -674,6 +674,10 @@ msgstr "Eliminar"
 msgid "… and {n} more"
 msgstr "… y {n} más"
 
+#: src/trustcopy.py
+msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
+msgstr "TrustCopy no puede abrir una ventana aquí porque no hay pantalla. Con --to copia y mueve sin ventana."
+
 #: src/cli.py
 msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
 msgstr "Se omitieron los archivos existentes porque no había a quién preguntar. Elija una regla con --on-conflict."

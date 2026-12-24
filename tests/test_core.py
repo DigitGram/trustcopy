@@ -902,6 +902,11 @@ class ProgramTests(Base):
         done = subprocess.run(self.command("copy", "--to", self.dst, self.src / "missing"), env=self.env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
 
+    def test_without_a_display_a_window_is_an_error(self):
+        done = subprocess.run(self.command("copy", self.write("a.txt", b"alpha")), env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertRegex(done.stderr, "no display|needs GTK 4")
+
 
 class HashSpeedTests(unittest.TestCase):
     def test_every_algorithm_of_both_lists_gets_a_speed(self):

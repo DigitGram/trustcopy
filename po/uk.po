@@ -687,6 +687,10 @@ msgstr "Видалити"
 msgid "… and {n} more"
 msgstr "… і ще {n}"
 
+#: src/trustcopy.py
+msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
+msgstr "TrustCopy не може відкрити тут вікно, бо немає екрана. З параметром --to копіювання й переміщення працюють без вікна."
+
 #: src/cli.py
 msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
 msgstr "Наявні файли пропущено, бо не було в кого запитати. Виберіть правило за допомогою --on-conflict."
