@@ -44,22 +44,12 @@ def conflict_dialog(src, dst, respond):
     subtitle_newer = _("Replaces it when the new file is more recent")
     if not core.precise_times(src, dst):  # a stick, a share or a phone on either side: say why a copy a second older still counts as the same
         subtitle_newer += "\n" + _("Ignores time differences under 2 seconds, since some drives round file times")
-    choices = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)  # each answer says what it does
-    for key, title, subtitle, icon, css in (
-            ("keep_both", _("Keep both"), _("Saves the new file as “{name}”").format(name=desktop.shown(os.path.basename(core.free_name(dst)))), "edit-copy-symbolic", "accent"),
-            ("skip", _("Skip"), _("Leaves the existing file as it is"), "media-skip-forward-symbolic", None),
-            ("newer", _("Overwrite if newer"), subtitle_newer, "document-open-recent-symbolic", None),
-            ("overwrite", _("Overwrite"), _("Replaces the existing file"), "edit-delete-symbolic", "error")):
-        row = Adw.ActionRow(use_markup=False, activatable=True)  # the texts only after it: a file name with & or < would blank the subtitle
-        row.set_title(title)
-        row.set_subtitle(subtitle)
-        row.add_prefix(Gtk.Image(icon_name=icon, css_classes=[css] if css else []))
-        row.add_suffix(Gtk.Image(icon_name="go-next-symbolic", css_classes=["dim-label"]))
-        row.connect("activated", pick, key)
-        choices.append(row)
-        if key == "keep_both":  # the focus decides what Enter does, and would start on the checkbox
-            dialog.set_focus(row)
-    box.append(choices)
+    rows = (
+        ("keep_both", _("Keep both"), _("Saves the new file as “{name}”").format(name=desktop.shown(os.path.basename(core.free_name(dst)))), "edit-copy-symbolic", "accent"),
+        ("skip", _("Skip"), _("Leaves the existing file as it is"), "media-skip-forward-symbolic", None),
+        ("newer", _("Overwrite if newer"), subtitle_newer, "document-open-recent-symbolic", None),
+        ("overwrite", _("Overwrite"), _("Replaces the existing file"), "edit-delete-symbolic", "error"))
+    dialog.set_focus(_answer_rows(box, rows, pick))  # the focus decides what Enter does, and would start on the checkbox
     footer = Gtk.Box(spacing=8)
     footer.append(remember)
     cancel = Gtk.Button(label=_("Cancel"))
@@ -71,11 +61,13 @@ def conflict_dialog(src, dst, respond):
 
 
 def _answer_rows(box, rows, pick):
-    """The answers of a question as a card of rows, each saying what it does (as in the conflict dialog). Returns the first row."""
+    """The answers of a question as a card of rows, each saying what it does. Returns the first row."""
     choices = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
     first = None
     for key, title, subtitle, icon, css in rows:
-        row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True, use_markup=False)
+        row = Adw.ActionRow(use_markup=False, activatable=True)  # the texts only after it: a file name with & or < is no markup
+        row.set_title(title)
+        row.set_subtitle(subtitle)
         row.add_prefix(Gtk.Image(icon_name=icon, css_classes=[css] if css else []))
         row.add_suffix(Gtk.Image(icon_name="go-next-symbolic", css_classes=["dim-label"]))
         row.connect("activated", pick, key)
@@ -86,7 +78,7 @@ def _answer_rows(box, rows, pick):
 
 
 def _question(title, text):
-    """The frame of the two checksum-file questions: a heading with a question mark and a few calm words. Returns the dialog's box."""
+    """The frame of the calm questions (the checksum file, the clean-up): a heading with a question mark and a few calm words. Returns the dialog's box."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=18, margin_bottom=18, margin_start=18, margin_end=18)
     box.set_size_request(480, -1)
     heading = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
@@ -198,12 +190,7 @@ def cleanup_dialog(found, on_answer):
     """Asks whether to delete the unfinished copies (names ending in `.trustpart`) of a job that stopped suddenly, in the look of the conflict dialog:
     a heading, a few words of reassurance, the files as a card with their sizes. `on_answer(True)` for Delete; Cancel and Escape give False."""
     folder, rows, more = leftover_rows(found)
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=18, margin_bottom=18, margin_start=18, margin_end=18)
-    box.set_size_request(480, -1)
-    heading = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
-    heading.append(Gtk.Image(icon_name="dialog-question-symbolic", pixel_size=28))
-    heading.append(Gtk.Label(label=_n("Delete {n} unfinished copy?", "Delete {n} unfinished copies?", len(found)).format(n=len(found)), css_classes=["title-3"]))
-    box.append(heading)
+    box = _question(_n("Delete {n} unfinished copy?", "Delete {n} unfinished copies?", len(found)).format(n=len(found)), "")
     box.append(Gtk.Label(label=_("These files end in .trustpart. They are unfinished copies from a job that stopped suddenly, for example by a crash or a power cut. "
                                   "They are <b>of no use</b> any more, so deleting them is <b>safe</b> and recommended. Your original files and everything else stay untouched."),
                          use_markup=True, wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"]))
