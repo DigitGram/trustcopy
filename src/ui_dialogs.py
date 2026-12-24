@@ -195,7 +195,7 @@ def power_dialog(action, on_go, seconds=POWER_COUNTDOWN):
 
 
 def cleanup_dialog(found, on_answer):
-    """Asks whether to delete the unfinished copies (`name.trustpart`) of a job that stopped suddenly, in the look of the conflict dialog:
+    """Asks whether to delete the unfinished copies (names ending in `.trustpart`) of a job that stopped suddenly, in the look of the conflict dialog:
     a heading, a few words of reassurance, the files as a card with their sizes. `on_answer(True)` for Delete; Cancel and Escape give False."""
     folder, rows, more = leftover_rows(found)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=18, margin_bottom=18, margin_start=18, margin_end=18)
