@@ -2481,6 +2481,24 @@ class Integration(unittest.TestCase):
         with mock.patch.object(desktop, "install_scripts", return_value="disk full"), mock.patch.object(sys, "argv", ["trustcopy", "integrate"]):
             self.assertEqual(trustcopy.main(), 1)
 
+    def test_a_package_installed_again_creates_the_entries_again(self):
+        import trustcopy
+
+        def run(*argv):
+            with mock.patch.object(sys, "argv", ["trustcopy", "integrate", *argv]):
+                self.assertEqual(trustcopy.main(), 0)
+        run("--remove", "--forget")
+        self.assertFalse(desktop.CONFIG_FILE.exists())  # a user who never started it gets no settings file from the removal
+        with mock.patch.object(desktop, "PACKAGED", True):
+            self.assertTrue(desktop.first_run_entries())
+            desktop.set_option("sound", not desktop.DEFAULTS["sound"])
+            run("--remove")  # by hand, the package stays: the next start does not bring them back
+            self.assertFalse(desktop.first_run_entries())
+            run("--remove", "--forget")
+            self.assertEqual(self.names(), [])
+            self.assertTrue(desktop.first_run_entries())
+        self.assertEqual((len(self.names()), desktop.load_config()["sound"]), (3, not desktop.DEFAULTS["sound"]))
+
     def test_switching_off_keeps_a_linked_shortcuts_file_a_link(self):
         real = Path(desktop.ACCELS_FILE.parent.parent, "dotfiles-accels")
         desktop.ACCELS_FILE.parent.mkdir()

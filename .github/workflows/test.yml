@@ -65,13 +65,17 @@ jobs:
           import sys
           sys.path.insert(0, "/usr/share/trustcopy")
           import desktop
-          assert desktop.set_option("shortcuts", True) is None  # writes the entries as well
+          assert desktop.first_run_entries() and desktop.set_option("shortcuts", True) is None
           assert desktop.ACCELS_FILE.exists() and list(desktop.SCRIPTS_DIR.iterdir())
           assert desktop._apply_extension(True) is None
           desktop.SCRIPTS_DIR.joinpath("mine").write_text("a script of the user")
           PY
           apt-get remove -y trustcopy
           test "$(find /home/ann/.local /home/ann/.config -type f ! -path '*/.config/trustcopy/*')" = /home/ann/.local/share/nautilus/scripts/mine
+          apt-get install -y --no-install-recommends "$RUNNER_TEMP"/trustcopy_*_all.deb  # installed again: the entries come back, the settings are kept
+          runuser -u ann -- env -i HOME=/home/ann python3 -B -c "import sys; sys.path.insert(0, '/usr/share/trustcopy'); import desktop; assert desktop.load_config()['shortcuts'] and desktop.first_run_entries()"
+          test "$(find /home/ann/.local/share/nautilus/scripts -name 'TrustCopy: *' | wc -l)" = 3
+          apt-get remove -y trustcopy
           test ! -e /usr/share/trustcopy
           test ! -e /usr/bin/trustcopy
           apt-get purge -y trustcopy

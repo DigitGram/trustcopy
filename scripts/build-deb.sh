@@ -96,7 +96,7 @@ if [ "$1" = remove ]; then   # not on an upgrade: the entries stay and keep work
   # the program takes its entries, shortcuts and extension away itself, as each user: root would follow links planted in a home
   getent passwd | while IFS=: read -r user _ uid _ _ home _; do
     [ "$uid" -ge 1000 ] 2>/dev/null && [ -d "$home" ] || continue
-    runuser -u "$user" -- env -i HOME="$home" PATH=/usr/bin:/bin /usr/bin/python3 -B /usr/share/trustcopy/trustcopy.py integrate --remove </dev/null || true
+    runuser -u "$user" -- env -i HOME="$home" PATH=/usr/bin:/bin /usr/bin/python3 -B /usr/share/trustcopy/trustcopy.py integrate --remove --forget </dev/null || true
   done
 fi
 exit 0

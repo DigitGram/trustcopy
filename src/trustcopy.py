@@ -7,7 +7,7 @@
 Entry point. The menu entries start it as
   trustcopy copy|move [--to FOLDER] [--] FILE...      trustcopy paste [--to FOLDER]
 and the installer runs the GTK-free `integrate` command:
-  trustcopy integrate [--remove]
+  trustcopy integrate [--remove [--forget]]
 and, as text too, `trustcopy clean FOLDER... [--yes]` deletes the leftovers of a crashed copy.
 `copy` and `move` with --to answer as text, in a terminal and in a script (cli.py); --gui asks for the window.
 `copy|move --stdin` reads the files from standard input, one URI per line: the extension's way, as the length of a command line is limited.
@@ -29,6 +29,8 @@ def main():
         return 0
     if sys.argv[1:2] == ["integrate"]:  # headless: the installer needs no display
         msg = desktop.install_scripts(remove_only="--remove" in sys.argv[2:])
+        if "--forget" in sys.argv[2:] and desktop.load_config()["integrated"]:  # the .deb goes: installed again, its first start must create them anew
+            desktop.set_option("integrated", False)
         if msg:
             print(msg, file=sys.stderr)
         return 1 if msg and not isinstance(msg, desktop.Note) else 0
