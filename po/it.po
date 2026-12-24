@@ -682,6 +682,13 @@ msgstr "TrustCopy non può aprire una finestra qui, perché non c’è uno scher
 msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
 msgstr "I file esistenti sono stati saltati, perché non era possibile chiedere a nessuno. Scegliere una regola con --on-conflict."
 
+#: src/cli.py src/ui_panel.py
+#, python-brace-format
+msgid "{n} file could not be read and is not in the checksum file."
+msgid_plural "{n} files could not be read and are not in the checksum file."
+msgstr[0] "Non è stato possibile leggere {n} file, che manca nel file di checksum."
+msgstr[1] "Non è stato possibile leggere {n} file, che mancano nel file di checksum."
+
 #: src/cli.py
 msgid "Reading checksums…"
 msgstr "Lettura dei checksum…"

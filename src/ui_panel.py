@@ -807,7 +807,7 @@ class Panel(Adw.ApplicationWindow):
         self.sums_reading = False
         job = self.job
         if not entries:
-            return self.sums_done()
+            return self.sums_done(missed=len(job.sum_missed))
         existing = job.sum_existing()
         if existing:
             path, found, mtime = existing
@@ -820,21 +820,28 @@ class Panel(Adw.ApplicationWindow):
         if how == "skip":
             return self.sums_done()
         try:
-            self.sums_done(self.job.write_sums(entries, how))
+            self.sums_done(self.job.write_sums(entries, how), missed=len(self.job.sum_missed))
         except OSError as e:
             self.sums_done(error=e.strerror or str(e))
 
-    def sums_done(self, path="", error=""):
-        """The row under the result: that the file is made and its name (the folder button below opens where it lies), or why there is none;
-        nothing when none was written on purpose."""
-        self.sums_row.set_visible(bool(path or error))
-        if path:
+    def sums_done(self, path="", error="", missed=0):
+        """The row under the result: that the file is made and its name (the folder button below opens where it lies), or why there is none, or
+        how many files it lacks because they could not be read; nothing when none was written on purpose."""
+        self.sums_row.set_visible(bool(path or error or missed))
+        if missed:
+            self.sums_label.set_label(_n("{n} file could not be read and is not in the checksum file.", "{n} files could not be read and are not in the checksum file.", missed).format(n=missed))
+            self.sums_label.set_tooltip_text(desktop.shown("\n".join(self.job.sum_missed[:8])))
+            self.sums_label.set_css_classes(["error"])
+        elif path:
             self.sums_label.set_label(_("Checksum file created: {name}").format(name=desktop.shown(os.path.basename(path))))
         elif error:
             self.sums_label.set_label(_("The checksum file could not be written: {error}").format(error=desktop.shown(error)))
-        if error and self.power_after:  # like any error: nobody who sleeps through one wants the computer off
+        if (error or missed) and self.power_after:  # like any error: nobody who sleeps through one wants the computer off
             self.power_after = ""
-            self.toasts.add_toast(Adw.Toast(title=_("The computer stays on: the checksum file could not be written.")))
+            if error:
+                self.toasts.add_toast(Adw.Toast(title=_("The computer stays on: the checksum file could not be written.")))
+        if (error or missed) and not self.closing and WHEN[self.after.get_selected()] == "clean":  # "Close on success": this is none
+            self.close_after_sums = False
         if self.close_after_sums:
             self.close()
         elif self.power_after:

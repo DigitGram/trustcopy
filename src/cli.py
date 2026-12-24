@@ -307,20 +307,25 @@ def _checksum_file(job, policy):
     except KeyboardInterrupt:
         _line(_("Cancelled"), WARN)
         return FAILED
+    code = FAILED if job.sum_missed else OK
+    for name in job.sum_missed:
+        _line(desktop.shown(name), CROSS)
+    if n := len(job.sum_missed):
+        _line(_n("{n} file could not be read and is not in the checksum file.", "{n} files could not be read and are not in the checksum file.", n).format(n=n), CROSS)
     if not entries:
-        return OK
+        return code
     how, existing = "keep_both", job.sum_existing()
     if existing:
         how = {"skip": "skip", "keep_both": "keep_both", "overwrite": "overwrite", "newer": "update"}.get(policy) or _ask_sums(existing, len(entries))
     if how == "skip":
-        return OK
+        return code
     try:
         path = job.write_sums(entries, how)
     except OSError as e:
         _line(_("The checksum file could not be written: {error}").format(error=desktop.shown(e.strerror or str(e))), CROSS)
         return FAILED
-    _line(_("Checksum file") + f": {desktop.shown(path)}", TICK)
-    return OK
+    _line(_("Checksum file") + f": {desktop.shown(path)}", WARN if code else TICK)
+    return code
 
 
 def _ask_sums(existing, new_entries):

@@ -875,6 +875,19 @@ class TerminalTests(Base):
         code, text = self.run_cli("copy", "--to", str(self.dst), str(a))  # the rule is "ask", and there is no terminal
         self.assertEqual((code, (self.dst / "a.txt").read_bytes(), "--on-conflict" in text), (cli.FAILED, b"old", True))
 
+    def test_an_incomplete_checksum_file_is_exit_one(self):
+        a, b = self.write("a.txt", b"alpha"), self.write("b.txt", b"beta")
+        real = core.Job._sum_of
+
+        def unreadable(job, path):
+            if path.endswith("b.txt"):
+                raise OSError(errno.EIO, "disk error")
+            return real(job, path)
+        with mock.patch.object(core.Job, "_sum_of", unreadable):
+            code, text = self.run_cli("move", "--checksum-file", "sha256", "--to", str(self.dst), str(a), str(b))
+        self.assertEqual((code, list(core.parse_sums("sha256", (self.dst / "SHA256SUMS").read_text()))), (cli.FAILED, ["a.txt"]))
+        self.assertIn("1 file could not be read", text)
+
     def test_ctrl_c_while_checksums_are_read_ends_cleanly(self):
         a = self.write("a.txt", b"alpha")
         with mock.patch.object(core.Job, "sum_entries", side_effect=KeyboardInterrupt):
@@ -1085,6 +1098,13 @@ class SumsFileTests(Base):
         crc = {"a b/c  d.txt": "deadbeef", "ü.txt": "00000001"}
         self.assertEqual(core.parse_sums("crc32", core.format_sums("crc32", crc)), crc)
         self.assertEqual(core.parse_sums("sha256", f"# a comment\n\n; another\nnot a line\n{'e' * 64} *bin.dat\n"), {"bin.dat": "e" * 64})
+
+    def test_a_file_that_cannot_be_read_is_named(self):
+        a, b = self.write("a.txt", b"a"), self.write("b.txt", b"b")
+        job = self.job([a, b], sums="sha256", move=True)  # only renamed: read afterwards
+        real = core.Job._sum_of
+        with mock.patch.object(core.Job, "_sum_of", lambda job, path: real(job, path) if path.endswith("a.txt") else (_ for _ in ()).throw(OSError(errno.EIO, "disk error"))):
+            self.assertEqual((list(job.sum_entries(True)), job.sum_missed), (["a.txt"], ["b.txt"]))
 
     def test_a_cancel_ends_the_reading_of_checksums(self):
         job = self.job([self.write("a.txt", b"a")], sums="sha256", move=True)

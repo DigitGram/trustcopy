@@ -695,6 +695,14 @@ msgstr "TrustCopy nie może tu otworzyć okna, ponieważ nie ma ekranu. Z opcją
 msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
 msgstr "Istniejące pliki zostały pominięte, ponieważ nie było kogo zapytać. Wybierz regułę opcją --on-conflict."
 
+#: src/cli.py src/ui_panel.py
+#, python-brace-format
+msgid "{n} file could not be read and is not in the checksum file."
+msgid_plural "{n} files could not be read and are not in the checksum file."
+msgstr[0] "Nie udało się odczytać {n} pliku i nie ma go w pliku sum kontrolnych."
+msgstr[1] "Nie udało się odczytać {n} plików i nie ma ich w pliku sum kontrolnych."
+msgstr[2] "Nie udało się odczytać {n} plików i nie ma ich w pliku sum kontrolnych."
+
 #: src/cli.py
 msgid "Reading checksums…"
 msgstr "Odczytywanie sum kontrolnych…"

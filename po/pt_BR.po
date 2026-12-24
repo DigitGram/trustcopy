@@ -682,6 +682,13 @@ msgstr "O TrustCopy não pode abrir uma janela aqui, pois não há tela. Com --t
 msgid "Existing files were skipped, as nobody could be asked. Choose a rule with --on-conflict."
 msgstr "Os arquivos existentes foram ignorados, pois não havia a quem perguntar. Escolha uma regra com --on-conflict."
 
+#: src/cli.py src/ui_panel.py
+#, python-brace-format
+msgid "{n} file could not be read and is not in the checksum file."
+msgid_plural "{n} files could not be read and are not in the checksum file."
+msgstr[0] "Não foi possível ler {n} arquivo, que não está no arquivo de checksums."
+msgstr[1] "Não foi possível ler {n} arquivos, que não estão no arquivo de checksums."
+
 #: src/cli.py
 msgid "Reading checksums…"
 msgstr "Lendo somas de verificação…"

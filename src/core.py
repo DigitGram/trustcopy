@@ -443,6 +443,7 @@ class Job:
         self._agreed = set(replace)  # what _put may replace. Not `replace` itself: _decide would let a second source with that name through unasked
         self.sums = sums  # None, or a key of SUM_ALGOS: also hash every file for the checksum file; the window can switch it on while the job runs
         self._sums, self.sum_read = {}, 0  # temp path, once it has its name the target -> hex checksum of the file as it was written; bytes read later for files that have none
+        self.sum_missed = []  # files the checksum file lacks because they could not be read
         self._hasher = ALGOS[algo]
         self.items = self._checked_items(items)
         self.workers = workers or (1 if any(_rotational(s) or _rotational(os.path.dirname(d))
@@ -880,7 +881,7 @@ class Job:
 
     def sum_entries(self, read_gap):
         """{path relative to the target folder: hex}, sorted: the files that have a checksum, and with `read_gap` the others too, read from their copies
-        (progress in sum_read; a file that cannot be read is left out). Call it from a thread when the gap is big; cancel()
+        (progress in sum_read; a file that cannot be read is left out and named in sum_missed). Call it from a thread when the gap is big; cancel()
         ends it with Cancelled."""
         base = self.sum_target()[0]
         files = self.sum_files()
@@ -890,7 +891,9 @@ class Job:
                 try:
                     return os.path.relpath(r.dst, base), self._sum_of(r.dst)
                 except OSError:
+                    self.sum_missed.append(os.path.relpath(r.dst, base))
                     return None
+            self.sum_missed = []
             with ThreadPoolExecutor(self.workers) as pool:
                 try:
                     found.update(x for x in pool.map(read, self.sum_gap()[0]) if x)
