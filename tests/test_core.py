@@ -1371,6 +1371,19 @@ class DamagedPlanTests(Base):
         job = self.job([self.src / "gone.txt", self.write("ok.txt", b"ok")], move=True)
         self.assertEqual((job.fatal, self.status(job)), ("", {"gone.txt": "failed", "ok.txt": "ok"}))
 
+    def test_a_private_folder_is_private_from_the_start(self):
+        self.write("d/key", b"secret")
+        (self.src / "d").chmod(0o700)
+        modes = []
+
+        class Watch(core.Job):
+            def _write(job, src, part, *args):
+                modes.append(stat.S_IMODE(os.stat(os.path.dirname(part)).st_mode))
+                job.cancel()  # what a cancel leaves behind stays private too
+                return super()._write(src, part, *args)
+        self.job([self.src / "d"], job_class=Watch)
+        self.assertEqual(modes, [0o700])
+
 
 class TempFileTest(Base):
     def test_a_foreign_part_file_is_neither_used_nor_deleted(self):

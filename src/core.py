@@ -621,7 +621,7 @@ class Job:
             if kind == "dir" and not dst.startswith(tuple(bad)) and not os.path.isdir(dst):  # inside a failed folder: no extra line
                 try:
                     st = os.stat(src)  # its times now: a move changes them when the files leave
-                    os.makedirs(dst)
+                    os.makedirs(dst, mode=stat.S_IMODE(st.st_mode) | stat.S_IRWXU)  # a private folder is private from the start, and after a cancel
                     made.append((src, dst, (st.st_atime_ns, st.st_mtime_ns)))
                 except OSError as e:
                     bad.append(dst + os.sep)
