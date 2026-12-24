@@ -3,8 +3,8 @@
 """Terminal mode: copy and move answered as text. No GTK is imported here, and the command line is defined here so
 that both front ends share it.
 
-trustcopy.py picks this module for `copy` and `move` when stdout is a terminal and a destination is given (--to);
-without one the window asks for the folder, as before, and `paste` needs the clipboard, so it stays a window. The look
+trustcopy.py picks this module for `copy` and `move` when a destination is given (--to), in a terminal as well as in a
+script; without one the window asks for the folder, and `paste` needs the clipboard, so it stays a window. The look
 follows install.sh: a banner, then one line per step with [✓] [✗] [!] [i] in front, no colours. Exit codes: 0 done,
 1 a file failed or the job was cancelled or stopped, 2 the command could not run.
 
@@ -40,12 +40,12 @@ ALGO_NAMES = {"crc32": "CRC32", "sha256": "SHA-256"}
 parser = argparse.ArgumentParser(prog="trustcopy", usage="%(prog)s copy|move --to DESTINATION SOURCE... [options]\n       %(prog)s paste [--to DESTINATION] | settings | integrate [--remove] | clean FOLDER... [--yes]")
 parser.add_argument("op", nargs="?", choices=["copy", "move", "paste", "settings"])
 parser.add_argument("--to", metavar="FOLDER", help="the destination folder, where the SOURCEs are put (copy/move asks if omitted; paste defaults to the current folder)")
-parser.add_argument("--gui", action="store_true", help="open the window even when started from a terminal")
-parser.add_argument("-q", "--quiet", action="store_true", help="in a terminal: no banner and only the files that are not fine")
-parser.add_argument("--on-conflict", choices=desktop.CONFLICTS, help="in a terminal: what to do with a file that exists (default: the setting; ask needs a terminal)")
-parser.add_argument("--no-verify", action="store_true", help="in a terminal: copy without the checksum check")
-parser.add_argument("--checksum-file", choices=tuple(core.SUM_ALGOS), metavar="KIND", help="in a terminal: also write a checksum file into the destination (%s; default: the setting)" % ", ".join(core.SUM_ALGOS))
-parser.add_argument("--no-checksum-file", action="store_true", help="in a terminal: no checksum file, whatever the setting says")
+parser.add_argument("--gui", action="store_true", help="open the window although --to is given")
+parser.add_argument("-q", "--quiet", action="store_true", help="with --to: no banner and only the files that are not fine")
+parser.add_argument("--on-conflict", choices=desktop.CONFLICTS, help="with --to: what to do with a file that exists (default: the setting; ask needs a terminal)")
+parser.add_argument("--no-verify", action="store_true", help="with --to: copy without the checksum check")
+parser.add_argument("--checksum-file", choices=tuple(core.SUM_ALGOS), metavar="KIND", help="with --to: also write a checksum file into the destination (%s; default: the setting)" % ", ".join(core.SUM_ALGOS))
+parser.add_argument("--no-checksum-file", action="store_true", help="with --to: no checksum file, whatever the setting says")
 parser.add_argument("files", nargs="*", metavar="SOURCE", help="the files and folders to copy or move")
 
 
@@ -235,7 +235,7 @@ def outcome(job, ok, bad):
 # --------------------------------------------------------------------------- the command
 
 def run(args):
-    """`copy` or `move` with a destination, answered in the terminal. Returns the exit code."""
+    """`copy` or `move` with a destination, answered as text. Returns the exit code."""
     move = args.op == "move"
     sources = [_local(f) for f in args.files if f]
     dest = _local(args.to)

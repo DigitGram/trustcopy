@@ -47,6 +47,9 @@ The output follows the installer: a banner, then one line per step marked `[✓]
 Without `--to` the window asks for the folder, and `paste` always uses the window. Options may come before or after the files;
 `--` ends the options.
 
+With `--to` nothing opens a window, whether the output goes to a terminal, a file or a pipe, so scripts can rely on the exit code
+(`--gui` asks for the window).
+
 ```sh
 trustcopy copy|move --to DESTINATION SOURCE...      # the general form: where it goes (--to), then what to take (one or more)
 trustcopy integrate --remove                        # remove the right-click entries (without --remove: write them again)

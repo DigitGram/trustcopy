@@ -876,6 +876,27 @@ class TerminalTests(Base):
         self.assertNotIn("a.txt", text)
 
 
+class ProgramTests(Base):
+    """The program as a script or a terminal starts it: a process of its own, in a home of its own."""
+
+    def setUp(self):
+        super().setUp()
+        home = self.src.parent / "home"
+        home.mkdir()
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") and k not in ("DISPLAY", "WAYLAND_DISPLAY")} | {
+            "HOME": str(home), "LANGUAGE": "en", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent", "PYTHONDONTWRITEBYTECODE": "1"}
+
+    def command(self, *argv):
+        return [sys.executable, str(SRC / "trustcopy.py"), *map(str, argv)]
+
+    def test_a_script_gets_the_exit_code(self):
+        a = self.write("a.txt", b"alpha")
+        done = subprocess.run(self.command("copy", "--to", self.dst, a), env=self.env, capture_output=True, text=True)
+        self.assertEqual((done.returncode, (self.dst / "a.txt").read_bytes()), (0, b"alpha"), done.stderr)
+        done = subprocess.run(self.command("copy", "--to", self.dst, self.src / "missing"), env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+
+
 class HashSpeedTests(unittest.TestCase):
     def test_every_algorithm_of_both_lists_gets_a_speed(self):
         speeds = core.hash_speeds(0.01)

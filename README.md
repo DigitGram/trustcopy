@@ -190,9 +190,9 @@ overview; while a job runs, right-click its icon > *Settings*, or use the window
 
 ### Command line
 
-From a terminal, `copy` and `move` with `--to` answer there, as text. A file that already exists is asked about in the
-terminal (or give `--on-conflict skip|keep_both|newer|overwrite` for scripts). `-q` leaves out the banner and the files that
-are fine, `--no-verify` skips the check, `--gui` forces the window.
+With `--to`, `copy` and `move` answer as text, in a terminal and in a script. A file that already exists is asked about in the
+terminal; a script should give `--on-conflict skip|keep_both|newer|overwrite`. `-q` leaves out the banner and the files that
+are fine, `--no-verify` skips the check, `--gui` opens the window instead.
 
 ```sh
 trustcopy copy --to /media/maria/USB-Stick ~/Pictures/Holiday   # copy the folder Holiday onto the USB stick, verified

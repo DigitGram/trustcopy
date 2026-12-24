@@ -9,7 +9,7 @@ Entry point. The menu entries start it as
 and the installer runs the GTK-free `integrate` command:
   trustcopy integrate [--remove]
 and, as text too, `trustcopy clean FOLDER... [--yes]` deletes the leftovers of a crashed copy.
-From a terminal, `copy` and `move` with --to answer there, as text (cli.py); --gui asks for the window.
+`copy` and `move` with --to answer as text, in a terminal and in a script (cli.py); --gui asks for the window.
 Without arguments the settings open. ui_gtk.py shows the windows, core.py (copying) and desktop.py (settings, right-click entries) do the work.
 """
 import sys
@@ -34,10 +34,10 @@ def main():
     if sys.argv[1:2] == ["clean"]:  # text only, like `integrate`: no window for it
         import cli
         return cli.clean(sys.argv[2:])
-    if sys.stdout.isatty() and sys.argv[1:2] in (["copy"], ["move"]):  # a menu entry has no terminal: it gets the window
+    if sys.argv[1:2] in (["copy"], ["move"]):
         import cli
         args = cli.parser.parse_intermixed_args(sys.argv[1:])
-        if args.to and not args.gui:  # without a destination the window asks for the folder, as it always did
+        if args.to and not args.gui:  # without a destination, as from the menu, the window asks for the folder
             return cli.run(args)
     try:
         import ui_gtk  # imported late: the commands above work without GTK
