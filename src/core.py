@@ -1266,7 +1266,8 @@ class Job:
                 while left is None or left > 0:
                     self._checkpoint()
                     if size is not None and not self.verify:
-                        tick(max(size - read, 0))
+                        rest = max(size - read, 0)
+                        tick(rest, rest)  # skipped: no byte moves for it
                         return None
                     if is_hole:
                         data = zeros[:min(left, CHUNK)]
@@ -1277,7 +1278,7 @@ class Job:
                             break
                     h.update(data)
                     read += len(data)
-                    tick(len(data))
+                    tick(len(data), len(data) if is_hole else 0)
                     if left is not None:
                         left -= len(data)
                     if not is_hole:

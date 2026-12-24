@@ -1222,6 +1222,11 @@ class SparseTests(Base):
             self.assertIn("Not enough space", job.fatal)
         self.assertEqual(plain.stat().st_size, 3 << 20)
 
+    def test_holes_are_no_moved_bytes_in_either_step(self):
+        job = self.job([self.make(holes_only=True)])
+        self.assertEqual((job.results[0].status, job.written, job.readback), ("verified", 0, 0))
+        self.assertEqual((job.done, job.moved), (job.total, 0))
+
     def test_a_move_that_has_to_copy_keeps_the_holes_and_removes_the_source(self):
         src = self.make()
         expected = self.sha(src)
@@ -1935,8 +1940,8 @@ class LiveVerify(Base):
     def test_switching_off_stops_a_readback_that_is_already_running(self):
         class Flip(core.Job):
             def _hash(self, path, tick, size=None):
-                def off_after_a_chunk(n):
-                    tick(n)
+                def off_after_a_chunk(n, skipped=0):
+                    tick(n, skipped)
                     self.verify = False
                 return super()._hash(path, off_after_a_chunk, size)
 
