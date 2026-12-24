@@ -295,6 +295,15 @@ def format_sums(algo, entries):
     return "".join(line + "\n" for line in lines)
 
 
+def refuse_sfv_names(algo, names):
+    """Raises OSError for a name an SFV cannot hold: it has no escaping, so a line break cuts the name, ";" or "#" makes it a comment and
+    blanks at its end are lost."""
+    if algo == "crc32":
+        for name in names:
+            if "\n" in name or name != name.rstrip() or name.lstrip()[:1] in ("", ";", "#"):
+                raise OSError(f"{name}: " + _("An SFV file cannot hold this name. Please choose another algorithm."))
+
+
 def parse_sums(algo, text, strict=False):
     """{path: hex} of a checksum file. Comments (# or ;), empty lines and anything that is no entry are left out; with `strict` a line that is
     none of these gives None instead (BSD style, armor, ...: a file that cannot be rewritten without losing it). Split at "\n" only: splitlines() also
@@ -926,6 +935,7 @@ class Job:
     def write_sums(self, entries, how="keep_both"):
         """Writes the checksum file and returns its path. `how` if one is there already: update (its entries for these files are replaced, the
         others stay), keep_both (a free name), overwrite. It is written to a temp file and renamed, so a crash leaves the old one."""
+        refuse_sfv_names(self.sums, entries)
         path = self.sum_target()[1]
         if os.path.lexists(path):
             if path in {r.dst for r in self.sum_files()}:  # a file this job copied or moved is in the way: it is the user's, whatever the policy says

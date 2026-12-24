@@ -661,6 +661,10 @@ msgstr "削除"
 msgid "… and {n} more"
 msgstr "… ほか {n} 件"
 
+#: src/core.py
+msgid "An SFV file cannot hold this name. Please choose another algorithm."
+msgstr "この名前は SFV ファイルに記録できません。別のアルゴリズムを選択してください。"
+
 #: src/trustcopy.py
 msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
 msgstr "ディスプレイがないため、TrustCopy はここでウィンドウを開けません。--to を付けると、ウィンドウなしでコピーと移動ができます。"

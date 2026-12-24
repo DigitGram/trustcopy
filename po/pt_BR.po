@@ -674,6 +674,10 @@ msgstr "Excluir"
 msgid "… and {n} more"
 msgstr "… e mais {n}"
 
+#: src/core.py
+msgid "An SFV file cannot hold this name. Please choose another algorithm."
+msgstr "Um arquivo SFV não pode conter este nome. Escolha outro algoritmo."
+
 #: src/trustcopy.py
 msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
 msgstr "O TrustCopy não pode abrir uma janela aqui, pois não há tela. Com --to, ele copia e move sem janela."

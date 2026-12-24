@@ -1099,6 +1099,19 @@ class SumsFileTests(Base):
         self.assertEqual(core.parse_sums("crc32", core.format_sums("crc32", crc)), crc)
         self.assertEqual(core.parse_sums("sha256", f"# a comment\n\n; another\nnot a line\n{'e' * 64} *bin.dat\n"), {"bin.dat": "e" * 64})
 
+    def test_an_sfv_refuses_the_names_it_cannot_hold(self):
+        for name in (";a", " #a", "a\nb", "end ", " "):
+            with self.subTest(name=name), self.assertRaisesRegex(OSError, "SFV"):
+                core.refuse_sfv_names("crc32", ["fine", name])
+        fine = {name: "deadbeef" for name in ("a", "a;b", " a", "a  b", "a\\b", "a\rb")}
+        core.refuse_sfv_names("crc32", fine)
+        self.assertEqual(core.parse_sums("crc32", core.format_sums("crc32", fine)), fine)
+        core.refuse_sfv_names("sha256", [";a", "a\nb"])  # the others have an escape for them
+        job, entries = self.sums("crc32", [self.write("#a", b"x")])
+        with self.assertRaisesRegex(OSError, "SFV"):
+            job.write_sums(entries)
+        self.assertEqual([p.name for p in self.dst.iterdir()], ["#a"])
+
     def test_a_file_that_cannot_be_read_is_named(self):
         a, b = self.write("a.txt", b"a"), self.write("b.txt", b"b")
         job = self.job([a, b], sums="sha256", move=True)  # only renamed: read afterwards

@@ -687,6 +687,10 @@ msgstr "Usuń"
 msgid "… and {n} more"
 msgstr "… i {n} więcej"
 
+#: src/core.py
+msgid "An SFV file cannot hold this name. Please choose another algorithm."
+msgstr "Plik SFV nie może zawierać tej nazwy. Wybierz inny algorytm."
+
 #: src/trustcopy.py
 msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
 msgstr "TrustCopy nie może tu otworzyć okna, ponieważ nie ma ekranu. Z opcją --to kopiuje i przenosi bez okna."

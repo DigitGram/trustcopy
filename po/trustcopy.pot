@@ -675,6 +675,10 @@ msgstr ""
 msgid "… and {n} more"
 msgstr ""
 
+#: src/core.py
+msgid "An SFV file cannot hold this name. Please choose another algorithm."
+msgstr ""
+
 #: src/trustcopy.py
 msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
 msgstr ""
