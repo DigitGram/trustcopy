@@ -10,6 +10,7 @@ and the installer runs the GTK-free `integrate` command:
   trustcopy integrate [--remove]
 and, as text too, `trustcopy clean FOLDER... [--yes]` deletes the leftovers of a crashed copy.
 `copy` and `move` with --to answer as text, in a terminal and in a script (cli.py); --gui asks for the window.
+`copy|move --stdin` reads the files from standard input, one URI per line: the extension's way, as the length of a command line is limited.
 Without arguments the settings open. ui_gtk.py shows the windows, core.py (copying) and desktop.py (settings, right-click entries) do the work.
 """
 import sys
@@ -34,9 +35,12 @@ def main():
     if sys.argv[1:2] == ["clean"]:  # text only, like `integrate`: no window for it
         import cli
         return cli.clean(sys.argv[2:])
-    if sys.argv[1:2] in (["copy"], ["move"]):
+    argv = sys.argv
+    if argv[2:3] == ["--stdin"]:
+        argv = [*argv[:2], *argv[3:], "--", *sys.stdin.read().splitlines()]
+    if argv[1:2] in (["copy"], ["move"]):
         import cli
-        args = cli.parser.parse_intermixed_args(sys.argv[1:])
+        args = cli.parser.parse_intermixed_args(argv[1:])
         if args.to and not args.gui:  # without a destination, as from the menu, the window asks for the folder
             return cli.run(args)
     try:
@@ -45,7 +49,7 @@ def main():
         return _("TrustCopy needs GTK 4 with libadwaita 1.5 or newer (python3-gi, gir1.2-adw-1).")
     if not ui_gtk.Gdk.Display.get_default():  # the window would fail, and the exit code would still be 0
         return _("TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one.")
-    return ui_gtk.App().run(sys.argv)
+    return ui_gtk.App().run(argv)
 
 
 if __name__ == "__main__":

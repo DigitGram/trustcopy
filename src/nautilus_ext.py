@@ -7,10 +7,23 @@ desktop.py writes and which is read each time the menu opens: a new name or lang
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 MENU_FILE = Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser() / "trustcopy" / "menu.json"
 CLIPBOARD_FORMATS = ("x-special/gnome-copied-files", "text/uri-list")  # what "Paste from clipboard" reads
+
+
+def start(launcher, args, uris):
+    """Starts the program with the files as standard input: a command line holds only some ten thousand. By way of a temp file, as a pipe could make
+    Files wait."""
+    try:
+        with tempfile.TemporaryFile("w+") as names:
+            names.write("\n".join(uris))
+            names.seek(0)
+            subprocess.Popen([launcher, *args], stdin=names, start_new_session=True)
+    except OSError:
+        pass  # the program is gone (package removed) or the disk is full: nothing to start
 
 
 def entries_for(selected, background, clipboard_has_files):
@@ -48,7 +61,7 @@ if Nautilus:
             except Exception:  # noqa: BLE001 - cannot tell: show the entry, the program says what is wrong
                 return True
 
-        def _menu(self, selected, background, args):
+        def _menu(self, selected, background, here=""):
             try:
                 config = self._config()
                 ops = entries_for(selected, background, self._clipboard_has_files()) if config else []
@@ -60,23 +73,14 @@ if Nautilus:
                 top.set_submenu(sub)
                 for op in ops:
                     item = Nautilus.MenuItem(name=f"TrustCopy::{op}", label=str(config["labels"][op]))
-                    item.connect("activate", lambda _item, op=op: self._run(config["launcher"], args(op)))
+                    item.connect("activate", lambda _item, op=op: start(config["launcher"], [op, *(["--stdin"] if selected else ["--to", here])], selected))
                     sub.append_item(item)
                 return [top]
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 return []  # from another version or edited by hand: no entries rather than an error at every right click
 
-        @staticmethod
-        def _run(launcher, args):
-            try:
-                subprocess.Popen([launcher, *args], start_new_session=True)
-            except OSError:
-                pass  # the program is gone (package removed): nothing to start
-
         def get_file_items(self, files):  # Files 43 and newer pass only the selection
-            uris = [f.get_uri() for f in files]
-            return self._menu(uris, False, lambda op: [op, "--", *uris])
+            return self._menu([f.get_uri() for f in files], False)
 
         def get_background_items(self, current_folder):
-            here = current_folder.get_uri()
-            return self._menu([], True, lambda op: [op, "--to", here])
+            return self._menu([], True, current_folder.get_uri())

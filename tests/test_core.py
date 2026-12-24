@@ -929,6 +929,12 @@ class ProgramTests(Base):
         done = subprocess.run(self.command("copy", "--to", self.dst, self.src / "missing"), env=self.env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
 
+    def test_files_from_standard_input_have_no_limit(self):
+        self.write("a b.txt", b"alpha")
+        uris = [(self.src / "a b.txt").as_uri(), *((self.src / f"{'x' * 80}{n}").as_uri() for n in range(30_000))]  # far beyond a command line
+        done = subprocess.run(self.command("copy", "--stdin", "-q", "--to", self.dst), input="\n".join(uris), env=self.env, capture_output=True, text=True)
+        self.assertEqual((done.returncode, (self.dst / "a b.txt").read_bytes(), done.stdout.count("Not found")), (1, b"alpha", 30_000))
+
     def test_without_a_display_a_window_is_an_error(self):
         done = subprocess.run(self.command("copy", self.write("a.txt", b"alpha")), env=self.env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 1)
@@ -2190,6 +2196,20 @@ class Integration(unittest.TestCase):
         self.assertEqual(nautilus_ext.entries_for([], True, False), [])
         self.assertEqual(nautilus_ext.entries_for([], False, True), [])
 
+    def test_the_extension_hands_over_any_number_of_files(self):
+        import nautilus_ext
+        with tempfile.TemporaryDirectory() as tmp:
+            launcher, out = Path(tmp, "launcher"), Path(tmp, "out")
+            launcher.write_text(f'#!/bin/sh\ncat > "{out}.part"; echo "$@" >> "{out}.part"; mv "{out}.part" "{out}"\n')
+            launcher.chmod(0o755)
+            uris = [f"file:///{'x' * 80}{n}" for n in range(40_000)]
+            nautilus_ext.start(str(launcher), ["copy", "--stdin"], uris)
+            end = time.monotonic() + 10
+            while not out.exists() and time.monotonic() < end:
+                time.sleep(0.02)
+            self.assertEqual(out.read_text(), "\n".join(uris) + "copy --stdin\n")
+            nautilus_ext.start(str(launcher) + "-gone", ["copy"], [])  # must not raise inside Files
+
     def test_with_the_extension_on_there_are_no_scripts_and_no_shortcuts_and_back(self):
         with mock.patch.object(desktop, "extension_available", lambda: True):
             self.assertIsNone(desktop.set_option("shortcuts", True))
@@ -2257,12 +2277,12 @@ class Integration(unittest.TestCase):
         menu_file.parent.mkdir(parents=True, exist_ok=True)
         with mock.patch.object(nautilus_ext, "MENU_FILE", menu_file):
             menu = nautilus_ext.TrustCopyMenu()
-            self.assertEqual(menu._menu(["file:///a"], False, lambda op: [op]), [])  # not written yet
+            self.assertEqual(menu._menu(["file:///a"], False), [])  # not written yet
             for text in ("[]", "{}", "not json", '{"name": 1, "labels": []}'):
                 menu_file.write_text(text)
-                self.assertEqual(menu._menu(["file:///a"], False, lambda op: [op]), [], text)
+                self.assertEqual(menu._menu(["file:///a"], False), [], text)
             menu_file.write_text(json.dumps({"launcher": "/bin/true", "name": "My_copy", "labels": {"copy": "c", "move": "m", "paste": "p"}}))
-            items = menu._menu(["file:///a"], False, lambda op: [op])
+            items = menu._menu(["file:///a"], False)
             self.assertEqual([i.props.label for i in items], ["My__copy"])  # "__" is a plain underscore in a GTK menu
 
     def test_without_python3_nautilus_the_extension_setting_changes_nothing(self):
