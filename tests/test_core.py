@@ -1391,6 +1391,14 @@ class DamagedPlanTests(Base):
         self.job([self.src / "d"], job_class=Watch)
         self.assertEqual(modes, [0o700])
 
+    def test_a_move_flushes_every_new_level_of_the_target_folder(self):
+        f, flushed = self.write("f", b"x"), []
+        with CrossDevice(), mock.patch.object(core, "_sync_dir", lambda path: flushed.append((path, f.exists()))):
+            core.Job([(str(f), str(self.dst / "new/deeper/f"))], move=True).run()
+        self.assertFalse(f.exists())
+        for folder in (self.dst, self.dst / "new"):
+            self.assertIn((str(folder), True), flushed)  # while the source was still there
+
 
 class TempFileTest(Base):
     def test_a_foreign_part_file_is_neither_used_nor_deleted(self):

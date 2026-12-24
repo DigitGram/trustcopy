@@ -162,6 +162,16 @@ def _sync_dir(path):
         os.close(fd)
 
 
+def _make_target(path):
+    """Creates the folder `path` where it is missing. Returns the folders that got a new entry by it: a move flushes them before a source goes."""
+    parents, folder = [], path
+    while not os.path.isdir(folder):
+        folder = os.path.dirname(folder)
+        parents.append(folder)
+    os.makedirs(path, exist_ok=True)
+    return parents
+
+
 TIME_FUZZ_NS = 2_000_000_000  # FAT stores file times in 2-second steps: a copy of a copy there is not older
 PRECISE_TIMES = {"ext4", "btrfs", "xfs", "zfs", "f2fs", "bcachefs", "tmpfs"}  # file times to the nanosecond: the tolerance applies, but needs no hint
 
@@ -559,11 +569,12 @@ class Job:
     def run(self):
         made = []
         plan = []
+        parents = set()  # the folders above the target folders this job had to create
         try:
-            plan = self._scan()
+            plan = self._scan(parents)
             plan = self._make_dirs(plan, made)
             if self.move:  # a new folder's name is an entry of its parent (FAT keeps it in the cache): on the disk before any source goes
-                for parent in {os.path.dirname(dst) for _src, dst, _times in made}:
+                for parent in parents | {os.path.dirname(dst) for _src, dst, _times in made}:
                     _sync_dir(parent)
             self.dirs += [src for src, _dst, kind, _size in plan if kind == "dir"]
             files = sorted((p for p in plan if p[2] != "dir"), key=lambda p: (os.path.basename(p[0]).casefold(), p[0]))  # A-Z, as listed
@@ -644,7 +655,8 @@ class Job:
                 with contextlib.suppress(OSError):
                     os.rmdir(src)  # stays if files were skipped or failed
 
-    def _scan(self):
+    def _scan(self, parents):
+        """The plan: [(src, dst, kind, size)]. Creates the target folders; `parents` gets the folders they are new entries of."""
         plan = []
 
         def walk(src, dst):
@@ -673,7 +685,7 @@ class Job:
             if not os.path.lexists(src):
                 self.results.append(Result(src, dst, "failed", _("Not found")))
                 continue
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            parents.update(_make_target(os.path.dirname(dst)))
             walk(src, dst)
         return plan
 
