@@ -789,7 +789,10 @@ class Panel(Adw.ApplicationWindow):
             GLib.timeout_add(250, self.sums_progress, job.sum_gap()[1])
 
         def work():
-            entries = job.sum_entries(read_gap)
+            try:
+                entries = job.sum_entries(read_gap)
+            except core.Cancelled:  # the window was closed meanwhile
+                return
             GLib.idle_add(self.sums_collected, entries)
 
         threading.Thread(target=work, daemon=True).start()
@@ -931,6 +934,9 @@ class Panel(Adw.ApplicationWindow):
             self.closing = True
             self.say(_("Cancelling…"))
             return True
+        if self.sums_reading:  # else the program would live on until the files in flight are read
+            self.sums_reading = False
+            self.job.cancel()
         self.get_application().forget(self)
         self.files_win.destroy()  # a hidden window would keep the app running
         return False

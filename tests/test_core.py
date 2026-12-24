@@ -875,6 +875,12 @@ class TerminalTests(Base):
         code, text = self.run_cli("copy", "--to", str(self.dst), str(a))  # the rule is "ask", and there is no terminal
         self.assertEqual((code, (self.dst / "a.txt").read_bytes(), "--on-conflict" in text), (cli.FAILED, b"old", True))
 
+    def test_ctrl_c_while_checksums_are_read_ends_cleanly(self):
+        a = self.write("a.txt", b"alpha")
+        with mock.patch.object(core.Job, "sum_entries", side_effect=KeyboardInterrupt):
+            code, text = self.run_cli("move", "--checksum-file", "sha256", "--to", str(self.dst), str(a))
+        self.assertEqual((code, "Cancelled" in text), (cli.FAILED, True))
+
     def test_quiet_leaves_out_the_files_that_are_fine(self):
         a = self.write("a.txt", b"alpha")
         code, text = self.run_cli("copy", "-q", "--to", str(self.dst), str(a))
@@ -1079,6 +1085,12 @@ class SumsFileTests(Base):
         crc = {"a b/c  d.txt": "deadbeef", "ü.txt": "00000001"}
         self.assertEqual(core.parse_sums("crc32", core.format_sums("crc32", crc)), crc)
         self.assertEqual(core.parse_sums("sha256", f"# a comment\n\n; another\nnot a line\n{'e' * 64} *bin.dat\n"), {"bin.dat": "e" * 64})
+
+    def test_a_cancel_ends_the_reading_of_checksums(self):
+        job = self.job([self.write("a.txt", b"a")], sums="sha256", move=True)
+        job.cancel()
+        with self.assertRaises(core.Cancelled):
+            job.sum_entries(True)
 
 
 class SparseTests(Base):

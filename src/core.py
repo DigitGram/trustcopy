@@ -880,7 +880,8 @@ class Job:
 
     def sum_entries(self, read_gap):
         """{path relative to the target folder: hex}, sorted: the files that have a checksum, and with `read_gap` the others too, read from their copies
-        (progress in sum_read; a file that cannot be read is left out). Call it from a thread when the gap is big."""
+        (progress in sum_read; a file that cannot be read is left out). Call it from a thread when the gap is big; cancel()
+        ends it with Cancelled."""
         base = self.sum_target()[0]
         files = self.sum_files()
         found = {os.path.relpath(r.dst, base): self._sums[r.dst] for r in files if r.dst in self._sums}
@@ -891,7 +892,11 @@ class Job:
                 except OSError:
                     return None
             with ThreadPoolExecutor(self.workers) as pool:
-                found.update(x for x in pool.map(read, self.sum_gap()[0]) if x)
+                try:
+                    found.update(x for x in pool.map(read, self.sum_gap()[0]) if x)
+                except KeyboardInterrupt:  # the pool waits for its threads: they must stop first
+                    self.cancel()
+                    raise
         return dict(sorted(found.items(), key=lambda kv: kv[0].casefold()))
 
     def _sum_of(self, path):
@@ -899,6 +904,8 @@ class Job:
         with open(path, "rb") as f:
             os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)  # from the disk, as a read-back is
             while data := f.read(CHUNK):
+                if self.cancelled:  # not _checkpoint: a pause pressed in the job's last moment would hold this for ever
+                    raise Cancelled
                 h.update(data)
                 with self._progress_lock:
                     self.sum_read += len(data)

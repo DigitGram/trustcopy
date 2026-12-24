@@ -302,7 +302,11 @@ def _checksum_file(job, policy):
         return OK
     if job.sum_gap()[0]:
         _line(_("Reading checksums…"), INFO)
-    entries = job.sum_entries(True)
+    try:
+        entries = job.sum_entries(True)
+    except KeyboardInterrupt:
+        _line(_("Cancelled"), WARN)
+        return FAILED
     if not entries:
         return OK
     how, existing = "keep_both", job.sum_existing()
