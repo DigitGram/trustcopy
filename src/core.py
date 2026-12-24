@@ -800,6 +800,8 @@ class Job:
             if fresh or name_key(target) in self._claimed:
                 target = free_name(target, self._claimed)
             self._claimed.add(name_key(target))
+        with contextlib.suppress(FileNotFoundError):
+            os.lstat(target)  # a name that is too long for the target fails here, not after the whole file is written
         return target
 
     def _decide(self, src, dst):

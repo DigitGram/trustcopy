@@ -1306,6 +1306,13 @@ class LateTargetTest(Base):
         self.assertEqual(target.read_bytes(), b"newer")
         self.assertEqual(sorted(r.status for r in job.results), ["skipped", "verified"])
 
+    def test_a_name_too_long_for_the_target_fails_before_anything_is_written(self):
+        name = "n" * 255
+        (self.dst / name).write_bytes(b"old")
+        job = self.job([self.write(name, b"new")], policy="keep_both")  # " (2)" does not fit
+        self.assertEqual((job.failed, job.written), (1, 0))
+        self.assertEqual([p.name for p in self.dst.iterdir()], [name])
+
     def test_a_copy_keeps_it(self):
         f = self.write("f.txt", b"new")
         for policy in ("ask", "overwrite", "newer", "skip"):  # there was no conflict to apply the rule to
