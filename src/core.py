@@ -814,7 +814,7 @@ class Job:
             self.current = r.src
             self.phases[r.src] = "verify"
             with open(r.dst, "rb") as f:
-                os.fsync(f.fileno())  # written without a flush: the read-back must come from the disk, not the cache
+                self._flush(f)  # written without a flush: the read-back must come from the disk, not the cache
             a, b = self._hash(r.src, self._advance, r.size), self._hash(r.dst, self._advance, r.size)
             if a is None or b is None:
                 return  # switched off meanwhile: the file stays copied, unchecked
@@ -1118,6 +1118,19 @@ class Job:
         if new.st_mode & (stat.S_ISUID | stat.S_ISGID) and (old.st_uid, old.st_gid) != (new.st_uid, new.st_gid):
             os.chmod(part, stat.S_IMODE(new.st_mode) & ~(stat.S_ISUID | stat.S_ISGID))
 
+    @staticmethod
+    def _flush(f, needed=True):
+        """Puts a file's data on the disk. `needed`: verifying (the read-back must not come from the cache) and moving (the source goes next) fail on
+        a target that cannot flush (some FUSE/SMB mounts). shortcut: a plain copy is trusted there as unflushed, upgrade if one loses data."""
+        f.flush()
+        try:
+            (os.fdatasync if needed else os.fsync)(f.fileno())
+        except OSError as e:
+            if e.errno not in UNSUPPORTED:
+                raise
+            if needed:
+                raise OSError(errno.ENOTSUP, _("The target cannot confirm that the data is on the disk, which verifying and moving need")) from e
+
     def _write(self, src, part, size, verify, tick):
         main = self._hasher() if verify else None
         side = SUM_ALGOS[self.sums][0]() if self.sums else None  # this file keeps the choice made now
@@ -1144,13 +1157,7 @@ class Job:
                     fo.truncate()  # the source may have shrunk since it was measured: no zeros at the end
             if not (main or self.move):  # verifying and moving: _pump has put every byte on the target already, a second flush only costs time
                 with self.writing:  # "done" means on the target: a failing disk must not pass as a copy
-                    try:
-                        fo.flush()
-                        os.fsync(fo.fileno())
-                    except OSError as e:
-                        if e.errno not in UNSUPPORTED:
-                            raise
-                        # shortcut: a target that cannot flush (some FUSE/SMB mounts) is trusted as unflushed, upgrade if one loses data
+                    self._flush(fo, needed=False)
         if side:
             self._sums[part] = side.digest().hex()
         return main.digest() if main else None
@@ -1186,8 +1193,7 @@ class Job:
         hole(size - pos)
         fo.truncate(size)
         if syncing:  # the last hole is made here, after the last flush: a move deletes the source next
-            fo.flush()
-            os.fdatasync(fo.fileno())
+            self._flush(fo)
 
     def _copy_range(self, fi, fo, tick, h, syncing, left=None):
         """Copies fi to fo, to the end of fi or, with `left`, that many bytes. Verifying and moving flush in small steps and at the end, so a byte counts as done when it is on the target (a move deletes the source next, a verify reads the copy back). A plain copy fills the cache at full speed (the graph shows that) and _write flushes once at the end."""
@@ -1217,8 +1223,7 @@ class Job:
                 end = not n or left == 0
                 pending += n
                 if syncing and pending and (pending >= step or end):
-                    fo.flush()
-                    os.fdatasync(fo.fileno())
+                    self._flush(fo)
                     synced = True
             if synced:
                 now = time.monotonic()

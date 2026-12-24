@@ -665,6 +665,10 @@ msgstr "… ほか {n} 件"
 msgid "An SFV file cannot hold this name. Please choose another algorithm."
 msgstr "この名前は SFV ファイルに記録できません。別のアルゴリズムを選択してください。"
 
+#: src/core.py
+msgid "The target cannot confirm that the data is on the disk, which verifying and moving need"
+msgstr "データがディスクに書き込まれたことをコピー先が確認できません。検証と移動にはこの確認が必要です"
+
 #: src/trustcopy.py
 msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
 msgstr "ディスプレイがないため、TrustCopy はここでウィンドウを開けません。--to を付けると、ウィンドウなしでコピーと移動ができます。"

@@ -691,6 +691,10 @@ msgstr "… i {n} więcej"
 msgid "An SFV file cannot hold this name. Please choose another algorithm."
 msgstr "Plik SFV nie może zawierać tej nazwy. Wybierz inny algorytm."
 
+#: src/core.py
+msgid "The target cannot confirm that the data is on the disk, which verifying and moving need"
+msgstr "Miejsce docelowe nie może potwierdzić, że dane są na dysku, a wymaga tego weryfikacja i przenoszenie"
+
 #: src/trustcopy.py
 msgid "TrustCopy cannot open a window here, as there is no display. With --to it copies and moves without one."
 msgstr "TrustCopy nie może tu otworzyć okna, ponieważ nie ma ekranu. Z opcją --to kopiuje i przenosi bez okna."

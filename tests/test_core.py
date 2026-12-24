@@ -629,7 +629,15 @@ class MoveTests(Base):
         with mock.patch.object(core.os, "fsync", side_effect=OSError(errno.EINVAL, "no flush")):
             self.assertEqual(self.job([f], verify=False, policy="overwrite").results[0].status, "ok")  # a target that cannot flush still copies
         with mock.patch.object(core.os, "fdatasync", side_effect=OSError(errno.EINVAL, "no flush")):
-            self.assertEqual(self.job([f], verify=True, policy="overwrite").results[0].status, "failed")  # a flush that verifying needs
+            result = self.job([f], verify=True, policy="overwrite").results[0]
+            self.assertEqual((result.status, "Invalid" in result.error, "cannot confirm" in result.error), ("failed", False, True))  # a flush that verifying needs
+
+    def test_a_move_to_a_target_that_cannot_flush_keeps_the_source_and_says_why(self):
+        f = self.write("f", b"x" * 1000)
+        with CrossDevice(), mock.patch.object(core.os, "fdatasync", side_effect=OSError(errno.ENOSYS, "no flush")), \
+                mock.patch.object(core.fcntl, "ioctl", side_effect=OSError(errno.EOPNOTSUPP, "")):
+            result = self.job([f], move=True, verify=False).results[0]
+        self.assertEqual((result.status, "cannot confirm" in result.error, f.exists()), ("failed", True, True))
 
     def test_verifying_and_moving_flush_a_file_once_not_twice(self):
         for kw in ({"verify": True}, {"verify": False, "move": True}):

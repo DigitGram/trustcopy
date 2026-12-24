@@ -62,6 +62,7 @@ trustcopy integrate --remove                        # remove the right-click ent
 - Whether a file has just appeared at the target is checked by the kernel in the same step as the rename. Filesystems that cannot do this (NFS and some FUSE mounts) get a check right before the rename instead, which leaves a tiny gap.
 - Linux only. Symlinks are copied as links; devices, sockets and pipes are not copied (listed as failed).
 - Ownership is not preserved (like plain `cp`); permissions, times and xattrs are. The set-user-ID and set-group-ID bits are dropped when the copy belongs to someone else than the source, as `cp -p` does.
+- Verifying and moving need a target that can confirm that data is on the disk. A few FUSE and SMB mounts cannot: there the file fails with that reason, and a copy without *Verify* still works.
 - Verification reads every copy back from the disk, not from the page cache (each copy is flushed first, then dropped from the cache).
   Over NFS/SMB and FUSE mounts, and on ZFS (whose cache may ignore the drop), a cache may still answer, and a drive or USB stick whose controller confirms a flush it
   has not done cannot be caught by any read-back. The two steps make that rare (the copies are read back only after all of them
