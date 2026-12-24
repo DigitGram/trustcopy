@@ -615,7 +615,8 @@ class Job:
         return _("Not enough space on the target: {need} needed, {free} free").format(need=size(need), free=size(free))
 
     def _make_dirs(self, plan, made):
-        """Creates the folders; one that cannot be created (a file has its name) fails alone, without its content."""
+        """Creates the folders; one that cannot be created (a file has its name) fails alone, without its content. Returns the plan without those,
+        so a move leaves their sources alone."""
         bad = []
         for src, dst, kind, _size in plan:
             if kind == "dir" and not dst.startswith(tuple(bad)) and not os.path.isdir(dst):  # inside a failed folder: no extra line
@@ -626,7 +627,7 @@ class Job:
                 except OSError as e:
                     bad.append(dst + os.sep)
                     self.results.append(Result(src, dst, "failed", _problem(e, dst)))
-        return [p for p in plan if not p[1].startswith(tuple(bad))]
+        return [p for p in plan if not p[1].startswith(tuple(bad)) and not (p[2] == "dir" and p[1] + os.sep in bad)]
 
     def _finish_dirs(self, plan, made):
         aborted = self.cancelled or self.fatal

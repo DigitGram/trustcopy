@@ -1371,6 +1371,13 @@ class DamagedPlanTests(Base):
         job = self.job([self.src / "gone.txt", self.write("ok.txt", b"ok")], move=True)
         self.assertEqual((job.fatal, self.status(job)), ("", {"gone.txt": "failed", "ok.txt": "ok"}))
 
+    def test_a_move_keeps_an_empty_folder_whose_target_cannot_be_created(self):
+        (self.src / "d").mkdir()
+        self.write("d", b"a file in the way", base=self.dst)
+        with CrossDevice():
+            job = self.job([self.src / "d"], move=True, policy="skip")
+        self.assertEqual((self.status(job), (self.src / "d").is_dir()), ({"d": "failed"}, True))
+
     def test_a_private_folder_is_private_from_the_start(self):
         self.write("d/key", b"secret")
         (self.src / "d").chmod(0o700)
