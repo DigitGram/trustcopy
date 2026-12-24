@@ -119,7 +119,7 @@ def _fail(text):
 def clean(argv):
     """`trustcopy clean FOLDER...`: lists the unfinished copies (`.trustpart`) a crash or a power cut left in the folders and below,
     asks, and deletes them. Returns the exit code."""
-    ap = argparse.ArgumentParser(prog="trustcopy clean", description="Delete the unfinished copies (name.trustpart) that a crash or power cut left behind.")
+    ap = argparse.ArgumentParser(prog="trustcopy clean", description="Delete the unfinished copies (files ending in .trustpart) that a crash or power cut left behind.")
     ap.add_argument("folders", nargs="+", metavar="FOLDER", help="the folders to look in, with everything below them")
     ap.add_argument("-y", "--yes", action="store_true", help="delete without asking")
     args = ap.parse_args(argv)

@@ -958,12 +958,15 @@ class SumsFileTests(Base):
         old.write_text(bsd)
         self.assertEqual(Path(job.write_sums(entries, "update")).name, "SHA256SUMS (2)")
         self.assertEqual(old.read_text(), bsd)
-        # a planted link at the temp name is not written through
+        # a file of someone else with the ending of a temp file is left alone
         victim = self.src / "victim"
         victim.write_text("IMPORTANT")
         os.symlink(victim, str(self.dst / "SHA256SUMS") + core.PART)
         job.write_sums(entries, "overwrite")
-        self.assertEqual(victim.read_text(), "IMPORTANT")
+        self.assertEqual((victim.read_text(), len(list(self.dst.glob("*" + core.PART)))), ("IMPORTANT", 1))
+        with mock.patch.object(core.os, "replace", side_effect=OSError(errno.EIO, "disk error")), self.assertRaises(OSError):
+            job.write_sums(entries, "overwrite")
+        self.assertEqual(len(list(self.dst.glob("*" + core.PART))), 1)  # a failure leaves no temp file
         # the job copied a file with the name of the checksum file: it is not replaced, whatever the policy
         self.write("SHA256SUMS", b"the user's own list")
         job, entries = self.sums("sha256", [a, self.src / "SHA256SUMS"], policy="overwrite")
@@ -1218,15 +1221,32 @@ class DamagedPlanTests(Base):
         self.assertEqual((job.fatal, self.status(job)), ("", {"gone.txt": "failed", "ok.txt": "ok"}))
 
 
-class PlantedPartTest(Base):
-    def test_a_planted_part_link_is_replaced_not_written_through(self):
+class TempFileTest(Base):
+    def test_a_foreign_part_file_is_neither_used_nor_deleted(self):
         victim = self.write("victim.txt", b"precious", base=self.dst.parent)
-        self.write("a.txt", b"new")
-        os.symlink(victim, str(self.dst / "a.txt") + core.PART)
-        job = self.job([self.src / "a.txt"])
-        self.assertEqual(victim.read_bytes(), b"precious")
-        self.assertEqual((self.dst / "a.txt").read_bytes(), b"new")
-        self.assertEqual(self.status(job), {"a.txt": "verified"})
+        link, other = self.dst / "a.txt.trustpart", self.write("b.txt.trustpart", b"foreign", base=self.dst)
+        os.symlink(victim, link)
+        job = self.job([self.write("a.txt", b"new"), self.write("b.txt", b"new")])
+        self.assertEqual(self.status(job), {"a.txt": "verified", "b.txt": "verified"})
+        self.assertEqual((victim.read_bytes(), link.is_symlink(), other.read_bytes()), (b"precious", True, b"foreign"))
+        self.assertEqual(len(list(self.dst.iterdir())), 4)  # and no temp file of its own is left
+
+    def test_two_jobs_on_one_target_never_share_a_temp_file(self):
+        (self.dst / "f").write_bytes(b"old")
+        first, second = self.write("1/f", b"A" * 5000), self.write("2/f", b"B" * 10)
+        parts = []
+
+        class Slow(core.Job):
+            def _hash(self, path, tick, size=None):
+                digest = super()._hash(path, tick, size)
+                parts.append(path)
+                if len(parts) == 1:  # between the check and the rename another process copies to the same target
+                    run([second], job_class=Slow, policy="overwrite")
+                return digest
+
+        run = self.job
+        self.assertEqual(self.status(run([first], job_class=Slow, policy="overwrite")), {"f": "verified"})
+        self.assertEqual((len(set(parts)), (self.dst / "f").read_bytes()), (2, b"A" * 5000))  # what was checked is what has the name
         self.assertClean()
 
 
@@ -1358,13 +1378,13 @@ class TwoPhases(Base):
                 return super()._write(src, part, size, verify, tick)
 
             def _hash(self, path, tick, size=None):
-                events.append(("check", Path(path).name, (self.dst_dir / "a").exists()))
+                events.append(("check", Path(path).name[0], (self.dst_dir / "a").exists()))
                 return super()._hash(path, tick, size)
 
         Watch.dst_dir = self.dst
         job = self.job(self.make("a", "b"), job_class=Watch, workers=1)
         self.assertEqual(events[:2], ["write a", "write b"])
-        self.assertEqual([e[1:] for e in events[2:]], [("a" + core.PART, False), ("b" + core.PART, True)])  # "a" gets its name after its own check
+        self.assertEqual([e[1:] for e in events[2:]], [("a", False), ("b", True)])  # "a" gets its name after its own check
         self.assertEqual(self.status(job), {"a": "verified", "b": "verified"})
         self.assertEqual(job.done, job.total)
         self.assertClean()
@@ -1374,13 +1394,13 @@ class TwoPhases(Base):
 
         class Watch(core.Job):
             def _hash(self, path, tick, size=None):
-                seen.append((Path(path).name, [p.exists() for p in (a, b)]))
+                seen.append((Path(path).name[0], [p.exists() for p in (a, b)]))
                 return super()._hash(path, tick, size)
 
         a, b = self.make("a", "b")
         with CrossDevice():
             job = self.job([a, b], job_class=Watch, move=True, workers=1)
-        self.assertEqual(seen, [("a" + core.PART, [True, True]), ("b" + core.PART, [False, True])])
+        self.assertEqual(seen, [("a", [True, True]), ("b", [False, True])])
         self.assertEqual(self.status(job), {"a": "verified", "b": "verified"})
         self.assertFalse(a.exists() or b.exists())
 

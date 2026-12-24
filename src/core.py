@@ -9,6 +9,7 @@ import fcntl
 import hashlib
 import os
 import re
+import secrets
 import shutil
 import stat
 import threading
@@ -44,7 +45,7 @@ RELEASE_NOTES = {
 CHUNK = 1 << 20  # small enough for a smooth progress bar even on slow network shares
 SYNC_MIN, SYNC_MAX = 1 << 20, 32 << 20  # flush after this much: about 0.2 s of data, within these limits. The page cache swallows the first gigabytes, the graph and the ETA would show RAM speed
 RETRIES = 3
-PART = ".trustpart"  # shortcut: names within 10 bytes of the 255 limit fail (reported as an error), fix if it ever bites
+PART = ".trustpart"  # the ending of every temp file, see _temp_path
 FICLONE = 0x40049409
 SPARSE_MIN = 1 << 20  # a file is looked at for holes from this size, and when at least this much of it is one
 FALLOC_FL_KEEP_SIZE = 1  # claim the clusters only: mode 0 makes FAT write the whole file full of zeros first
@@ -57,6 +58,14 @@ try:  # the raw call, not os.posix_fallocate: glibc emulates it by writing every
     _fallocate.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int64, ctypes.c_int64]
 except (OSError, AttributeError):
     _fallocate = None
+
+
+def _temp_path(path):
+    """A new name beside `path` for the file while it is written, such as "film.mkv.1f3a9c0d.trustpart": random, so jobs never share one and
+    nobody else's file is in the way, and with the real name, which tells what a leftover was.
+    shortcut: names within 19 bytes of the 255 limit fail (reported as an error), fix if it ever bites"""
+    folder, name = os.path.split(path)
+    return os.path.join(folder, f"{name}.{secrets.token_hex(4)}{PART}")
 
 
 def _reserve(fd, size, offset=0):
@@ -319,7 +328,7 @@ def free_name(path, claimed=()):
 
 
 def find_leftovers(folders, deep=False):
-    """The unfinished copies (`name.trustpart`) a hard stop left in `folders`, as sorted (path, size). `deep`: the folders below them too.
+    """The unfinished copies (`name.1f3a9c0d.trustpart`) a hard stop left in `folders`, as sorted (path, size). `deep`: the folders below them too.
     Links are never followed, and a folder is never a leftover. Only call it while no job writes there: a running job's temp files look the same."""
     found, todo = [], list(folders)
     while todo:
@@ -396,7 +405,7 @@ class Job:
         self.move, self.verify, self.policy, self.ask = move, verify, policy, ask
         self.algo, self.replace, self.dirs = algo, set(replace), list(dirs)
         self.sums = sums  # None, or a key of SUM_ALGOS: also hash every file for the checksum file; the window can switch it on while the job runs
-        self._sums, self.sum_read = {}, 0  # temp path -> hex checksum of the file as it was written; bytes read later for files that have none
+        self._sums, self.sum_read = {}, 0  # temp path, once it has its name the target -> hex checksum of the file as it was written; bytes read later for files that have none
         self._hasher = ALGOS[algo]
         self.items = self._checked_items(items)
         self.workers = workers or (1 if any(_rotational(s) or _rotational(os.path.dirname(d))
@@ -409,8 +418,8 @@ class Job:
         self._unstarted = self._committed = 0  # progress units: bytes still to start / already promised to started files
         self.late, self.check_pass = [], False  # results changed by phase 2 (the checks); check_pass: that phase is running
         self._skipped = 0  # units of read-backs dropped because verification was switched off: counted done, but no byte moved for them
-        self._to_check, self._checks, self._deferred = [], 0, {}  # copies waiting in their temp files for phase 2: (result, source digest, temp path); their bytes; temp path -> digest (not the source: one source can be in a job twice)
-        self._stamps = {}  # a move's temp path -> _stamp() of its source when it was opened for reading
+        self._to_check, self._checks, self._deferred = [], 0, {}  # copies waiting in their temp files for phase 2: (result, source digest, temp path); their bytes; target -> (digest, temp path) (not the source: one source can be in a job twice)
+        self._stamps = {}  # a move's temp path, later its target -> _stamp() of its source when it was opened for reading
         self.stage, self.current, self.fatal = "scan", "", ""
         self.phases = {}  # the files in flight: source -> "copy" or "verify". Workers run side by side, so a phase is the file's, not the job's
         self.results, self.files, self.finished = [], [], False  # files: the planned (src, dst, kind, size)
@@ -593,7 +602,7 @@ class Job:
                     with os.scandir(src) as it:
                         for e in it:
                             walk(e.path, os.path.join(dst, e.name))
-                elif name_key(dst).endswith(PART):  # a leftover of a hard stop; its name is the temp name of the file beside it
+                elif name_key(dst).endswith(PART):  # a leftover of a hard stop: nobody wants a copy of it
                     self.results.append(Result(src, dst, "skipped"))
                 elif stat.S_ISLNK(mode):
                     plan.append((src, dst, "link", 0))
@@ -644,7 +653,7 @@ class Job:
                 status, error, digest = "skipped", "", ""
             else:
                 dst = target
-                status, error, digest = self._transfer(src, dst, kind, size, weight, verify)
+                status, error, digest, dst = self._transfer(src, dst, kind, size, weight, verify)
             source = target = digest  # a copy that passed its check: both sums are the same
         except Cancelled:
             return
@@ -655,8 +664,8 @@ class Job:
         result = Result(src, dst, status, error, size, digest, source=source, target=target)
         self.results.append(result)
         with self._progress_lock:
-            if dst + PART in self._deferred:  # written to its temp file and hashed on the way: phase 2 reads it back
-                self._to_check.append((result, self._deferred.pop(dst + PART), dst + PART))
+            if dst in self._deferred:  # written to its temp file and hashed on the way: phase 2 reads it back
+                self._to_check.append((result, *self._deferred.pop(dst)))
                 self._checks += size
             else:  # nothing waits for step 2
                 self._later -= weight - size
@@ -714,7 +723,7 @@ class Job:
             self._advance(-2 * result.size)  # the attempt is taken back, as a retry always started at zero
             for _attempt in range(RETRIES - 1):  # written again with its read-back, as a bad copy always was
                 try:
-                    result.digest = self._copy_once(result.src, result.dst, "file", result.size, True)
+                    result.digest, result.dst = self._copy_once(result.src, result.dst, "file", result.size, True)
                     break
                 except OSError as e:
                     error = e.strerror or str(e)
@@ -724,7 +733,7 @@ class Job:
                 result.source, result.target = digest.hex(), again.hex()
                 return
         else:
-            os.replace(part, result.dst)
+            result.dst = self._put(part, result.dst)
             result.digest = digest.hex() if again is not None else ""
         result.source = result.target = result.digest
         result.status = "verified" if result.digest else "ok"
@@ -810,7 +819,7 @@ class Job:
 
     def sum_gap(self):
         """(the finished files that have no checksum for the file, their bytes): copied before it was switched on, or only renamed."""
-        gap = [r for r in self.sum_files() if r.dst + PART not in self._sums]
+        gap = [r for r in self.sum_files() if r.dst not in self._sums]
         return gap, sum(r.size for r in gap)
 
     def sum_target(self):
@@ -824,7 +833,7 @@ class Job:
         (progress in sum_read; a file that cannot be read is left out). Call it from a thread when the gap is big."""
         base = self.sum_target()[0]
         files = self.sum_files()
-        found = {os.path.relpath(r.dst, base): self._sums[r.dst + PART] for r in files if r.dst + PART in self._sums}
+        found = {os.path.relpath(r.dst, base): self._sums[r.dst] for r in files if r.dst in self._sums}
         if read_gap:
             def read(r):
                 try:
@@ -869,18 +878,21 @@ class Job:
                     entries = {**old, **entries}
             if how == "keep_both":
                 path = free_name(path)
-        part = path + PART
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(part)  # a stale part or a planted link: never write through it
-        with open(part, "x", encoding="utf-8", newline="\n", errors="surrogateescape") as f:
-            f.write(format_sums(self.sums, entries))
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(part, path)
+        part = _temp_path(path)
+        try:
+            with open(part, "x", encoding="utf-8", newline="\n", errors="surrogateescape") as f:
+                f.write(format_sums(self.sums, entries))
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(part, path)
+        except OSError:
+            with contextlib.suppress(OSError):
+                os.unlink(part)
+            raise
         return path
 
     def _transfer(self, src, dst, kind, size, weight, verify):
-        """Returns (status, error, digest). Only Cancelled escapes."""
+        """Returns (status, error, digest, target): Only Cancelled escapes."""
         if self.move:
             renamed = self._rename(src, dst, weight)
             if renamed:
@@ -888,29 +900,38 @@ class Job:
         error = ""
         for _attempt in range(RETRIES):
             try:
-                digest = self._copy_once(src, dst, kind, size, verify, defer=verify)
+                digest, dst = self._copy_once(src, dst, kind, size, verify, defer=verify)
                 break
             except OSError as e:
                 error = e.strerror or str(e)
                 if e.errno in FULL:  # no cancel: the copies that are written still get their check and their name, as they would without verification
                     self.fatal = error
                     self._advance(weight)
-                    return "failed", error, ""
+                    return "failed", error, "", dst
         else:
             self._advance(weight)
-            return "failed", error, ""
-        if dst + PART in self._deferred:  # checked in phase 2, which also removes the source of a move
-            return "copied", "", ""
+            return "failed", error, "", dst
+        if dst in self._deferred:  # checked in phase 2, which also removes the source of a move
+            return "copied", "", "", dst
         if self.move and (problem := self._release(src, dst)):
-            return "failed", problem, ""
-        return ("verified" if digest else "ok"), "", digest
+            return "failed", problem, "", dst
+        return ("verified" if digest else "ok"), "", digest, dst
+
+    def _put(self, path, dst):
+        """Gives a finished temp file, or the source of a move, its name and returns that name."""
+        # shortcut: a file that appears at dst after the conflict check (a share, a colleague) is replaced without asking
+        os.replace(path, dst)
+        for known in (self._sums, self._stamps):
+            if path in known:
+                known[dst] = known.pop(path)
+        return dst
 
     def _release(self, src, dst):
         """The end of a move that copied: the source goes only once the copy's name is on the disk, and only while it is
         still the file that was read. Returns why it stays, or "" when it is gone."""
         try:
-            _sync_dir(os.path.dirname(dst))  # never drop this for speed: without it a crash after the unlink can leave the copy only as name.trustpart
-            read = self._stamps.pop(dst + PART, None)  # None: a link, no data was read
+            _sync_dir(os.path.dirname(dst))  # never drop this for speed: without it a crash after the unlink can leave the copy only as a temp file
+            read = self._stamps.pop(dst, None)  # None: a link, no data was read
             # one at a time: a source that is in the job twice is removed by one worker while the other looks at it, and a file being
             # removed shows a new ctime for a moment. Gone already: that is what a move wants
             with self._release_lock, contextlib.suppress(FileNotFoundError):
@@ -925,17 +946,17 @@ class Job:
         """A move within one filesystem is a rename: instant, nothing to verify. Returns the result of _transfer,
         or None where a copy is needed (another filesystem)."""
         try:
-            os.replace(src, dst)
+            dst = self._put(src, dst)
         except OSError as e:
             if e.errno == errno.EXDEV:
                 return None
             self._advance(weight)
-            return "failed", e.strerror or str(e), ""
+            return "failed", e.strerror or str(e), "", dst
         self._advance(weight)
-        return "ok", "", ""
+        return "ok", "", "", dst
 
     def _copy_once(self, src, dst, kind, size, verify, defer=False):
-        """One attempt at the copy; returns its checksum. A failed attempt takes back the progress it reported, so a retry starts at zero."""
+        """One attempt at the copy; returns its checksum and its name, as _copy does. A failed attempt takes back the progress it reported, so a retry starts at zero."""
         got, skipped = [0], [0]
 
         def tick(n, skip=False):
@@ -944,7 +965,7 @@ class Job:
             self._advance(n, n if skip else 0)
 
         try:
-            return self._copy(src, dst + PART, dst, kind, size, verify, tick, defer)
+            return self._copy(src, _temp_path(dst), dst, kind, size, verify, tick, defer)
         except OSError:
             self._advance(-got[0], -skipped[0])
             raise
@@ -953,10 +974,8 @@ class Job:
         """Write to a temp file, verify, then rename into place: a cancel, crash or bad
         copy never leaves a half-written file under the real name or damages an old one.
         With `defer` the read-back and the rename are left to phase 2 (_deferred holds the source digest).
-        Returns the hex checksum, or "" when nothing was hashed."""
+        Returns the hex checksum, or "" when nothing was hashed, and the name the copy got (see _put)."""
         hexdigest = ""
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(part)  # a stale part or a planted link: never write through it
         try:
             if kind == "link":
                 try:
@@ -971,7 +990,7 @@ class Job:
                 if digest and not self.verify:  # switched off while this file was written: skip its read-back
                     tick(size, True)  # the pass was promised in the progress total; no byte moves for it
                 elif digest and defer:
-                    self._deferred[part] = digest
+                    self._deferred[dst] = digest, part
                 elif digest:
                     self.phases[src] = "verify"
                     again = self._hash(part, tick, size)
@@ -983,17 +1002,16 @@ class Job:
                         raise bad
                 with contextlib.suppress(OSError):  # best effort: FAT/SMB reject some metadata
                     shutil.copystat(src, part)
-                if part in self._deferred:
-                    return ""  # phase 2 checks the temp file and renames it
-            # shortcut: a file that appears at dst after the conflict check (a share, a colleague) is replaced without asking; os.link would catch it but fails on FAT/SMB, upgrade if it bites
-            os.replace(part, dst)
+                if dst in self._deferred:
+                    return "", dst  # phase 2 checks the temp file and renames it
+            dst = self._put(part, dst)
         except BaseException:
             with contextlib.suppress(OSError):
                 os.unlink(part)
             raise
         finally:
             self.phases.pop(src, None)
-        return hexdigest
+        return hexdigest, dst
 
     def _write(self, src, part, size, verify, tick):
         main = self._hasher() if verify else None
