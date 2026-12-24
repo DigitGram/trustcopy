@@ -421,11 +421,12 @@ class Job:
 
     def __init__(self, items, move=False, verify=True, policy="ask", ask=None, workers=None, algo="crc32", replace=(), dirs=(), sums=None):
         """policy: ask | skip | keep_both | newer | overwrite. algo: a key of ALGOS. replace: targets that are bad copies of an earlier run.
-        The job adds the existing files that the conflict rule or the user lets it replace; nothing else is ever replaced.
+        Besides them only existing files are replaced for which the conflict rule or the user allows it.
         dirs: source folders of that earlier run, which a move empties and removes.
         ask(src, dst) -> (policy, remember) | None; it runs in a worker thread and may block."""
         self.move, self.verify, self.policy, self.ask = move, verify, policy, ask
         self.algo, self.replace, self.dirs = algo, set(replace), list(dirs)
+        self._agreed = set(replace)  # what _put may replace. Not `replace` itself: _decide would let a second source with that name through unasked
         self.sums = sums  # None, or a key of SUM_ALGOS: also hash every file for the checksum file; the window can switch it on while the job runs
         self._sums, self.sum_read = {}, 0  # temp path, once it has its name the target -> hex checksum of the file as it was written; bytes read later for files that have none
         self._hasher = ALGOS[algo]
@@ -835,7 +836,7 @@ class Job:
                 return None, False
         if policy == "keep_both":
             return dst, True
-        self.replace.add(dst)
+        self._agreed.add(dst)
         return dst, False
 
     # --- the checksum file: collected after the job, the window and the terminal decide what goes in -----------------------------
@@ -949,7 +950,7 @@ class Job:
         target = dst
         while True:
             try:
-                rename(path, target, dst in self.replace)
+                rename(path, target, dst in self._agreed)
                 break
             except FileExistsError:
                 with self._claim_lock:

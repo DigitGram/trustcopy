@@ -1274,6 +1274,38 @@ class LateTargetTest(Base):
         for f in self.dst.iterdir():
             f.unlink()
 
+    def test_a_yes_for_one_source_is_none_for_its_twin(self):
+        """Two sources of one name: the older one arrives between the decision for the newer one and its claim, and must not use its permission."""
+        target = self.dst / "f"
+        target.write_bytes(b"existing")
+        os.utime(target, (2000, 2000))
+        items = [(str(self.write(f"{name}/f", name.encode())), str(target)) for name in ("newer", "older")]
+        os.utime(items[0][0], (3000, 3000))
+        os.utime(items[1][0], (1000, 1000))
+        decided, resolved = threading.Event(), threading.Event()
+
+        class Job(core.Job):
+            def _decide(self, src, dst):
+                if "older" in src:
+                    decided.wait(5)
+                answer = super()._decide(src, dst)
+                if "newer" in src:
+                    decided.set()
+                    resolved.wait(5)
+                return answer
+
+            def _resolve(self, src, dst):
+                try:
+                    return super()._resolve(src, dst)
+                finally:
+                    if "older" in src:
+                        resolved.set()
+
+        job = Job(items, policy="newer", workers=2)
+        job.run()
+        self.assertEqual(target.read_bytes(), b"newer")
+        self.assertEqual(sorted(r.status for r in job.results), ["skipped", "verified"])
+
     def test_a_copy_keeps_it(self):
         f = self.write("f.txt", b"new")
         for policy in ("ask", "overwrite", "newer", "skip"):  # there was no conflict to apply the rule to
