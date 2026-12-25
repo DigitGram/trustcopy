@@ -2534,9 +2534,10 @@ class Integration(unittest.TestCase):
     def test_stale_entries_go_whatever_their_name_but_foreign_files_stay(self):
         desktop.SCRIPTS_DIR.mkdir()
         old = desktop.SCRIPTS_DIR / "TrustCopy: Old translation"
-        old.write_text("#!/bin/sh\n")
-        mine = desktop.SCRIPTS_DIR / "My own script"
+        old.write_text(desktop.script_text("copy"))
+        mine = desktop.SCRIPTS_DIR / "TrustCopy: my own script"
         mine.write_text("#!/bin/sh\n")
+        (desktop.SCRIPTS_DIR / "TrustCopy: my folder").mkdir()  # no reason to stop
         desktop.set_option("menu", "folder")
         folder = desktop.SCRIPTS_DIR / "TrustCopy"
         (folder / "Renamed entry").write_text(desktop.script_text("copy"))  # ours, named by an older translation
@@ -2547,6 +2548,11 @@ class Integration(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["Copy to…", "Move to…", "My check", "Not ours", "Paste from clipboard"])
         desktop.set_option("menu", "scripts")  # the folder holds foreign files, so it stays
         self.assertTrue((folder / "Not ours").exists() and mine.exists())
+        entry = desktop.menu_entries()[0]  # the user's own script in place of an entry
+        entry.unlink()
+        entry.symlink_to(mine)
+        self.assertIsNone(desktop.install_scripts())
+        self.assertEqual((entry.is_symlink(), mine.read_text()), (True, "#!/bin/sh\n"))
 
     def test_entries_are_recognised_whichever_launcher_wrote_them(self):
         entry = desktop.SCRIPTS_DIR / "entry"

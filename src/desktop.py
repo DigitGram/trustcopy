@@ -226,7 +226,7 @@ def files_setup():
 
 
 def _ours(path):
-    """True for an entry we wrote (its second line is MARKER): only those are removed from the submenu folder."""
+    """True for an entry we wrote (its second line is MARKER): only those are ever removed."""
     try:
         if not path.is_file():  # a folder, or a FIFO, which would block open()
             return False
@@ -273,6 +273,11 @@ def _apply_extension(on):
     return None
 
 
+def _our_entries(base):
+    """The entries we wrote to the Scripts folder `base`: any language, any style, even from an older translation."""
+    return [p for p in (*base.glob(SCRIPT_PREFIX + "*"), *(base / MENU_DIR).glob("*")) if _ours(p)]
+
+
 def sync_entries():
     """The setting says "separate entry" but Files cannot load extensions any more (python3-nautilus was removed): the Scripts
     entries are gone and the extension does nothing, so there would be no entry at all. Back to the Scripts entries then."""
@@ -284,8 +289,8 @@ def sync_entries():
 
 
 def install_scripts(remove_only=False):
-    """(Re)create the right-click entries in the current language and menu style, dropping stale ones
-    (any language, any style, even from an older translation), for Files and for each fork that is installed.
+    """(Re)create the right-click entries in the current language and menu style, dropping stale ones,
+    for Files and for each fork that is installed.
     Returns an error text, or None on success."""
     problem = None
     try:
@@ -300,14 +305,15 @@ def install_scripts(remove_only=False):
                 continue
             if not (via_extension and fm == "nautilus"):  # that pass writes nothing: a fork linked to its folder still needs its turn
                 seen.add(base.resolve())
-            folder = base / MENU_DIR
-            for old in [*base.glob(SCRIPT_PREFIX + "*"), *(p for p in folder.glob("*") if _ours(p))]:
+            for old in _our_entries(base):
                 old.unlink()
             with contextlib.suppress(OSError):  # not there, or holds files that are not ours
-                folder.rmdir()
+                (base / MENU_DIR).rmdir()
             if remove_only or (via_extension and fm == "nautilus") or not (fm == "nautilus" or shutil.which(fm)):
                 continue  # a fork that is not installed gets no folder; its old entries are gone anyway
             for key, script in zip(SCRIPT_ACTIONS, menu_entries(base)):
+                if os.path.lexists(script):  # ours are gone by now: this is the user's own script, or a link to it
+                    continue
                 script.parent.mkdir(parents=True, exist_ok=True)
                 script.write_text(script_text(key))
                 script.chmod(0o755)
