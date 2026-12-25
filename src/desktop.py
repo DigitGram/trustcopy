@@ -253,6 +253,10 @@ def extension_in_use():
     return load_config()["extension"] and extension_available()
 
 
+def _extension_text():
+    return "#!/usr/bin/python3\n" + MARKER + "\n" + EXTENSION_SOURCE.read_text()
+
+
 def _apply_extension(on):
     """Puts the extension and its menu texts in place when `on`, else takes them away (the file only if it is ours).
     Returns an error text, or None. A file of that name that is not ours is never replaced."""
@@ -263,7 +267,7 @@ def _apply_extension(on):
         MENU_FILE.parent.mkdir(parents=True, exist_ok=True)
         write_atomic(MENU_FILE, json.dumps(menu, ensure_ascii=False))  # the extension reads it each time the menu opens: never half written
         EXTENSION_FILE.parent.mkdir(parents=True, exist_ok=True)
-        write_atomic(EXTENSION_FILE, "#!/usr/bin/python3\n" + MARKER + "\n" + EXTENSION_SOURCE.read_text())
+        write_atomic(EXTENSION_FILE, _extension_text())
     else:
         MENU_FILE.unlink(missing_ok=True)
         with contextlib.suppress(OSError):  # install.sh keeps the program there; with the .deb nothing else is in it
@@ -279,13 +283,17 @@ def _our_entries(base):
 
 
 def sync_entries():
-    """The setting says "separate entry" but Files cannot load extensions any more (python3-nautilus was removed): the Scripts
-    entries are gone and the extension does nothing, so there would be no entry at all. Back to the Scripts entries then."""
-    if load_config()["extension"] and not extension_available():
-        stale = _ours(EXTENSION_FILE) or MENU_FILE.exists()
-        none = not list(SCRIPTS_DIR.glob(SCRIPT_PREFIX + "*")) and not (SCRIPTS_DIR / MENU_DIR).is_dir()
-        if stale or none:
+    """At every start, for the setting "separate entry". An update of the .deb cannot write to the users' homes: a copy of the extension that
+    is not this version's is replaced. And if Files cannot load extensions any more (python3-nautilus was removed), the Scripts entries come back."""
+    if not load_config()["extension"]:
+        return
+    if not extension_available():
+        if _ours(EXTENSION_FILE) or MENU_FILE.exists() or not _our_entries(SCRIPTS_DIR):
             install_scripts()
+    elif PACKAGED and _ours(EXTENSION_FILE):  # install.sh replaces it itself
+        with contextlib.suppress(OSError):
+            if EXTENSION_FILE.read_bytes() != _extension_text().encode():
+                write_atomic(EXTENSION_FILE, _extension_text())  # not the menu texts: this start may have another language, from cron for example
 
 
 def install_scripts(remove_only=False):

@@ -2255,6 +2255,24 @@ class Integration(unittest.TestCase):
             desktop.sync_entries()  # nothing left to do
             self.assertEqual(len(self.names()), 3)
 
+    def test_an_update_replaces_the_copy_of_the_extension(self):
+        with mock.patch.object(desktop, "extension_available", lambda: True), mock.patch.object(desktop, "PACKAGED", True):
+            desktop.sync_entries()
+            self.assertFalse(desktop.EXTENSION_FILE.exists())  # the setting is off
+            desktop.set_option("extension", True)
+            older = f"#!/usr/bin/python3\n{desktop.MARKER}\n# an older version\n"
+            desktop.EXTENSION_FILE.write_text(older)
+            desktop.MENU_FILE.write_text("{}")
+            with mock.patch.object(desktop, "PACKAGED", False):  # a checkout leaves it alone
+                desktop.sync_entries()
+                self.assertEqual(desktop.EXTENSION_FILE.read_text(), older)
+            desktop.sync_entries()
+            self.assertEqual(desktop.EXTENSION_FILE.read_text(), desktop._extension_text())
+            self.assertEqual(desktop.MENU_FILE.read_text(), "{}")  # this start may have another language
+            desktop.EXTENSION_FILE.write_text("# somebody else's extension\n")
+            desktop.sync_entries()
+            self.assertEqual(desktop.EXTENSION_FILE.read_text(), "# somebody else's extension\n")
+
     def test_a_fork_linked_to_the_files_folder_keeps_its_entries_with_the_extension_on(self):
         desktop.SCRIPTS_DIR.mkdir()
         desktop.FORKS["nemo"].symlink_to(desktop.SCRIPTS_DIR)
