@@ -15,6 +15,7 @@ import argparse
 import os
 import select
 import shutil
+import signal
 import sys
 import threading
 import time
@@ -177,9 +178,12 @@ class Screen:
         speed = job.moved / max(time.monotonic() - self.start, 0.001)
         name = desktop.shown(os.path.basename(job.current)) if job.current else ""
         text = f"  [{bar:<24}] {int(frac * 100):3d}%  {_size(speed) + '/s':>10}  {step}  {name}"
-        with self.lock:
-            sys.stderr.write("\r\033[K" + _cut(text, _width() - 1))
-            sys.stderr.flush()
+        if self.lock.acquire(blocking=False):  # else a question has the screen: waiting for it here would miss Ctrl+C
+            try:
+                sys.stderr.write("\r\033[K" + _cut(text, _width() - 1))
+                sys.stderr.flush()
+            finally:
+                self.lock.release()
 
     def clear(self):
         if self.on:
@@ -286,13 +290,20 @@ def run(args):
 
     awake = desktop.keep_awake()
     thread = threading.Thread(target=job.run, daemon=True)
-    thread.start()
-    while thread.is_alive():
-        try:
+    stop, before = [], signal.getsignal(signal.SIGINT)
+    if before != signal.SIG_IGN:  # a script starts "trustcopy &" with Ctrl+C ignored: it is not meant for the job then
+        signal.signal(signal.SIGINT, lambda *args: stop.append(True))  # no KeyboardInterrupt: it can come at any line and would leave the job behind
+    try:
+        thread.start()
+        while thread.is_alive():
+            if stop:  # one Ctrl+C stops cleanly: temp files go, finished files stay
+                job.cancel()
             screen.draw()
             thread.join(0.15)
-        except KeyboardInterrupt:  # one Ctrl+C stops cleanly: temp files go, finished files stay
-            job.cancel()
+    finally:
+        signal.signal(signal.SIGINT, before)
+    if stop:  # pressed while the last file ended: no checksum file any more
+        job.cancel()
     desktop.let_sleep(awake)
     screen.clear()
     code = _report(job, dest, args.quiet, time.monotonic() - screen.start)

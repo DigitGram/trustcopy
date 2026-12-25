@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -905,6 +906,46 @@ class TerminalTests(Base):
             code, text = self.run_cli("move", "--checksum-file", "sha256", "--to", str(self.dst), str(a), str(b))
         self.assertEqual((code, list(core.parse_sums("sha256", (self.dst / "SHA256SUMS").read_text()))), (cli.FAILED, ["a.txt"]))
         self.assertIn("1 file could not be read", text)
+
+    def test_ctrl_c_is_never_missed_while_a_job_runs(self):
+        real = threading.Thread.is_alive
+
+        def between_two_lines(thread):
+            signal.raise_signal(signal.SIGINT)
+            return real(thread)
+        before = signal.getsignal(signal.SIGINT)
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+        signal.signal(signal.SIGINT, signal.default_int_handler)  # it is ignored when the tests run in the background of a script
+        with mock.patch.object(core.Job, "run", lambda job: job._cancel.wait(5)), mock.patch.object(threading.Thread, "is_alive", between_two_lines):
+            code, text = self.run_cli("copy", "--to", str(self.dst), str(self.write("a.txt", b"alpha")))
+        self.assertEqual((code, "Cancelled" in text), (cli.FAILED, True))
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+    def test_ctrl_c_in_the_last_moment_still_cancels_but_never_a_background_job(self):
+        real = core.Job.run
+
+        def run(job):
+            real(job)
+            signal.raise_signal(signal.SIGINT)
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+        a = self.write("a.txt", b"alpha")
+        for handler, code, sums in ((signal.default_int_handler, cli.FAILED, 0), (signal.SIG_IGN, cli.OK, 1)):  # a script starts "trustcopy &" with it ignored
+            signal.signal(signal.SIGINT, handler)
+            with mock.patch.object(core.Job, "run", run):
+                self.assertEqual(self.run_cli("copy", "--on-conflict", "overwrite", "--checksum-file", "sha256", "--to", str(self.dst), str(a))[0], code)
+            self.assertEqual((len(os.listdir(self.dst)) - 1, signal.getsignal(signal.SIGINT)), (sums, handler))
+
+    def test_the_bar_never_waits_for_a_question(self):
+        screen = cli.Screen(mock.Mock(total=1, step_fraction=0.5, moved=1, phase="copy", current="a.txt"), False)
+        screen.on = True
+        with contextlib.redirect_stderr(io.StringIO()) as out:
+            with screen.lock:  # a question is open
+                drawing = threading.Thread(target=screen.draw, daemon=True)
+                drawing.start()
+                drawing.join(2)
+                self.assertEqual((drawing.is_alive(), out.getvalue()), (False, ""))
+            screen.draw()
+            self.assertIn("50%", out.getvalue())
 
     def test_ctrl_c_while_checksums_are_read_ends_cleanly(self):
         a = self.write("a.txt", b"alpha")
