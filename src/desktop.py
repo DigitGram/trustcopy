@@ -29,6 +29,7 @@ CONFLICTS = ("ask", "skip", "keep_both", "newer", "overwrite")
 AFTER = ("keep", "clean", "always")  # what the window does when the job is over
 DEFAULTS = {"verify": True, "algo": "crc32", "conflict": "ask", "after": "keep", "sums": False, "sums_algo": "sha256",
             "notify": True, "sound": False, "menu": "scripts", "extension": False, "menu_name": "", "shortcuts": False, "keys": {}, "language": "auto",
+            "recent": [],  # the folders copied to last, for the start window
             "update_check": False, "update_last": 0,  # weekly check at start: off until the user switches it on
             "entries_created": False}  # the .deb creates the right-click entries at the first start (see first_run_entries)
 
@@ -106,6 +107,28 @@ def set_option(key, value):
     if error and key == "extension" and value:  # it could not be put in place: the setting must not claim it is
         set_option("extension", False)
     return error
+
+
+RECENT = 3  # how many target folders are remembered
+
+
+def recent_targets():
+    return [f for f in load_config()["recent"] if isinstance(f, str) and os.path.isabs(f)][:RECENT]
+
+
+def remember_target(folder):
+    """Puts `folder` first in the list of the start window."""
+    folder, before = os.path.abspath(folder), recent_targets()
+    if before[:1] != [folder]:
+        set_option("recent", [folder, *(f for f in before if f != folder)][:RECENT])
+
+
+def target_room(folder):
+    """(free bytes, device) of a folder that can be written to, else None. The bytes are None where the file system does not tell (phones, some shares)."""
+    if not os.path.isdir(folder) or not os.access(folder, os.W_OK):
+        return None
+    usage = shutil.disk_usage(folder)
+    return usage.free if usage.total else None, os.stat(folder).st_dev
 
 
 def reset_config():

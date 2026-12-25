@@ -401,6 +401,27 @@ def items_for(sources, dest):
     return [(s, os.path.join(dest, os.path.basename(os.path.abspath(s)))) for s in sources]
 
 
+CLIPBOARD_FILES = ("x-special/gnome-copied-files", "text/uri-list")  # how files lie on the clipboard: Files' own format also says whether they were cut
+
+
+def tally(paths):
+    """(number of files, bytes, devices) of these files and folders with everything below them; links count as themselves, unreadable folders as empty."""
+    files, size, devices = 0, 0, set()
+    for path in paths:
+        info = os.lstat(path)
+        devices.add(info.st_dev)
+        if not stat.S_ISDIR(info.st_mode):
+            files, size = files + 1, size + info.st_size
+            continue
+        for root, dirs, names in os.walk(path):
+            links = [d for d in dirs if os.path.islink(os.path.join(root, d))]  # os.walk lists a link to a folder as a folder
+            for name in (*names, *links):
+                with contextlib.suppress(OSError):  # gone meanwhile
+                    size += os.lstat(os.path.join(root, name)).st_size
+                files += 1
+    return files, size, devices
+
+
 def parse_clipboard(text):
     """Parse Files' x-special/gnome-copied-files (or a plain URI list) into (op, uris)."""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]

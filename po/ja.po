@@ -1009,6 +1009,80 @@ msgstr "コンピューターはオンのままです。チェックサムファ
 msgid "Not changed: {path} is not a file of TrustCopy."
 msgstr "変更しませんでした: {path} は TrustCopy のファイルではありません。"
 
+#: src/ui_start.py
+msgid "Back"
+msgstr "戻る"
+
+#: src/ui_common.py
+msgid "Main menu"
+msgstr "メインメニュー"
+
+#: src/ui_start.py
+msgid "Choose folder"
+msgstr "フォルダーを選択"
+
+#: src/ui_start.py
+msgid "Drop files here"
+msgstr "ここにファイルをドロップ"
+
+#: src/ui_start.py
+msgid "or choose what to copy"
+msgstr "またはコピーするものを選択"
+
+#: src/ui_start.py
+msgid "Choose files"
+msgstr "ファイルを選択"
+
+#: src/ui_start.py
+msgid "Or a whole folder on the right"
+msgstr "右のボタンでフォルダー全体を選択"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} 項目"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} file, {size}"
+msgid_plural "{n} files, {size}"
+msgstr[0] "{n} 個のファイル、{size}"
+
+#: src/ui_start.py
+msgid "Copy"
+msgstr "コピー"
+
+#: src/ui_start.py
+msgid "Move"
+msgstr "移動"
+
+#: src/ui_start.py
+msgid "Drives"
+msgstr "ドライブ"
+
+#: src/ui_start.py
+msgid "Recently used"
+msgstr "最近使用したフォルダー"
+
+#: src/ui_start.py
+msgid "Where to?"
+msgstr "どこへ？"
+
+#: src/ui_start.py
+msgid "Choose another folder…"
+msgstr "別のフォルダーを選択…"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{size} free"
+msgstr "空き {size}"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "Not enough space, {size} free"
+msgstr "容量不足、空き {size}"
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"

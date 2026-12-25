@@ -1047,6 +1047,84 @@ msgstr "Комп’ютер залишається ввімкненим: не в
 msgid "Not changed: {path} is not a file of TrustCopy."
 msgstr "Не змінено: {path} не є файлом TrustCopy."
 
+#: src/ui_start.py
+msgid "Back"
+msgstr "Назад"
+
+#: src/ui_common.py
+msgid "Main menu"
+msgstr "Головне меню"
+
+#: src/ui_start.py
+msgid "Choose folder"
+msgstr "Вибрати теку"
+
+#: src/ui_start.py
+msgid "Drop files here"
+msgstr "Перетягніть файли сюди"
+
+#: src/ui_start.py
+msgid "or choose what to copy"
+msgstr "або виберіть, що скопіювати"
+
+#: src/ui_start.py
+msgid "Choose files"
+msgstr "Вибрати файли"
+
+#: src/ui_start.py
+msgid "Or a whole folder on the right"
+msgstr "Або цілу теку праворуч"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} елемент"
+msgstr[1] "{n} елементи"
+msgstr[2] "{n} елементів"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} file, {size}"
+msgid_plural "{n} files, {size}"
+msgstr[0] "{n} файл, {size}"
+msgstr[1] "{n} файли, {size}"
+msgstr[2] "{n} файлів, {size}"
+
+#: src/ui_start.py
+msgid "Copy"
+msgstr "Копіювати"
+
+#: src/ui_start.py
+msgid "Move"
+msgstr "Перемістити"
+
+#: src/ui_start.py
+msgid "Drives"
+msgstr "Диски"
+
+#: src/ui_start.py
+msgid "Recently used"
+msgstr "Нещодавно використані"
+
+#: src/ui_start.py
+msgid "Where to?"
+msgstr "Куди?"
+
+#: src/ui_start.py
+msgid "Choose another folder…"
+msgstr "Вибрати іншу теку…"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{size} free"
+msgstr "Вільно {size}"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "Not enough space, {size} free"
+msgstr "Недостатньо місця, вільно {size}"
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"

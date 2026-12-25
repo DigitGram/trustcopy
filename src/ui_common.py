@@ -59,6 +59,9 @@ popover.k-cat > contents { background: none; border: none; box-shadow: none; pad
 .k-tile-picked { box-shadow: inset 0 0 0 2px alpha(@window_fg_color, 0.3); }
 .k-tile { padding: 10px 14px; border-radius: 14px; background: alpha(@window_fg_color, 0.06); }
 .k-slim row { min-height: 36px; }  /* a card of file names: five rows must fit under the heading in the small job window */
+.k-ring { min-width: 80px; min-height: 80px; border: 8px solid alpha(currentColor, 0.1); border-radius: 99px; }
+.k-drop:drop(active) { box-shadow: inset 0 0 0 3px alpha(currentColor, 0.3); }  /* not the accent colour: on Ubuntu it looks like an error */
+.k-short .subtitle { color: @warning_color; opacity: 1; }
 .k-table cell { padding: 0; }
 .k-hash { font-family: monospace; font-size: 0.9em; }
 .k-row-bad  { background: alpha(@error_bg_color, 0.13); }
@@ -70,6 +73,34 @@ def to_paths(args, cwd):
     """Accept plain paths or URIs (Files sends URIs) and return local paths."""
     files = (Gio.File.new_for_commandline_arg_and_cwd(a, cwd) for a in args if a)
     return [p for p in (f.get_path() for f in files) if p]
+
+
+def read_files(clipboard, done):
+    """Calls done(op, uris) with the files on the clipboard: "copy" or "move" (they were cut), and [] when it holds none."""
+    def ready(_clipboard, res):
+        try:
+            stream, _mime = clipboard.read_finish(res)
+        except GLib.Error:
+            return done("copy", [])
+        out = Gio.MemoryOutputStream.new_resizable()
+        flags = Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET
+        out.splice_async(stream, flags, GLib.PRIORITY_DEFAULT, None, read)
+
+    def read(out, res):
+        try:
+            out.splice_finish(res)
+        except GLib.Error:
+            return done("copy", [])
+        done(*core.parse_clipboard(out.steal_as_bytes().get_data().decode(errors="replace")))
+    clipboard.read_async(list(core.CLIPBOARD_FILES), GLib.PRIORITY_DEFAULT, None, ready)
+
+
+def main_menu():
+    """The button at the right end of a header bar: Settings, About."""
+    menu = Gio.Menu()
+    menu.append(_("Settings"), "app.preferences")
+    menu.append(_("About TrustCopy"), "app.about")
+    return Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True, tooltip_text=_("Main menu"))
 
 
 def show_folder(folder, parent=None):

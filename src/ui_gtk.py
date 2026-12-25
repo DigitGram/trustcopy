@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 DigitGram
-"""TrustCopy GTK 4 / libadwaita front end: the application and its command line. One window per job (jobs run one at a time), one settings window."""
+"""TrustCopy GTK 4 / libadwaita front end: the application and its command line. One window per job (jobs run one at a time), one start and one settings window."""
 import os
 
 import gi
@@ -15,19 +15,20 @@ import desktop
 from cli import parser  # the command line is shared with the terminal mode
 from i18n import _
 from ui_common import APP_ID, CSS, show_folder, to_paths
-from ui_dialogs import weekly_update_check
+from ui_dialogs import offer_restart, weekly_update_check
 from ui_panel import Panel
 from ui_settings import Settings
+from ui_start import StartWindow
 
 
 class App(Adw.Application):
-    """Opens one Panel per job and runs them one after the other; also owns the settings window."""
+    """Opens one Panel per job and runs them one after the other; also owns the start and the settings window."""
 
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.running, self.waiting = None, []  # one job at a time: parallel jobs on one disk only slow each other down
-        self.settings = None
-        self.fresh = False  # the right-click entries were created by this start (.deb): the settings offer the restart
+        self.start = self.settings = None
+        self.fresh = False  # the right-click entries were created by this start (.deb): its first window offers the restart
         self.awake = 0  # the cookie of the "no sleep" request while a job runs; 0 = none
 
     def do_startup(self):
@@ -45,15 +46,37 @@ class App(Adw.Application):
         open_folder.connect("activate", lambda action, uri: show_folder(Gio.File.new_for_uri(uri.get_string()), self.get_active_window()))
         self.add_action(open_folder)
 
+    def show_start(self):
+        if self.start is None:
+            self.start = StartWindow(self, self.begin)
+            self.start.connect("close-request", self.start_closed)
+        self.start.present()
+        self.offer_restart(self.start)
+
+    def start_closed(self, *a):
+        self.start = None
+        return False
+
+    def begin(self, op, paths, folder):
+        """A job from the start window."""
+        panel = Panel(self)
+        panel.present()
+        weekly_update_check(panel)
+        panel.begin(op, paths, folder)
+
     def show_settings(self, *a):
         if self.settings is None:
             self.settings = Settings(self)
             self.settings.connect("close-request", self.settings_closed)
         self.settings.present()
+        self.offer_restart(self.settings)
+
+    def offer_restart(self, window):
+        """Once, after this start created the right-click entries."""
         if self.fresh:
             self.fresh = False
             if running := desktop.files_running(list(desktop.files_setup())):
-                self.settings.offer_restart(running)
+                offer_restart(window, running)
 
     def settings_closed(self, *a):
         self.settings = None  # a closed window is gone; the next request builds a new one
@@ -86,7 +109,10 @@ class App(Adw.Application):
             args = parser.parse_intermixed_args(cmd.get_arguments()[1:])  # options may sit between the files
         except SystemExit as e:
             return e.code if isinstance(e.code, int) else 2
-        if args.op in (None, "settings"):  # started from the app grid: just the settings
+        if args.op is None:  # started from the app grid
+            self.show_start()
+            return 0
+        if args.op == "settings":
             self.show_settings()
             return 0
         cwd = cmd.get_cwd() or os.getcwd()

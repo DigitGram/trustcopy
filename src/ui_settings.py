@@ -15,7 +15,7 @@ import desktop
 import i18n
 from i18n import _
 from ui_common import AFTER, ALGOS, CONFLICTS, after_labels, close_on_ctrl_w
-from ui_dialogs import confirm_always, speed_dialog, warning_dialog
+from ui_dialogs import confirm_always, offer_restart, speed_dialog, warning_dialog
 
 
 class Settings(Adw.ApplicationWindow):
@@ -288,7 +288,7 @@ class Settings(Adw.ApplicationWindow):
         after = desktop.files_setup()
         running = desktop.files_running([fm for fm in after if after[fm] != before[fm]])
         if running:
-            window.offer_restart(running)
+            offer_restart(window, running)
 
     def reopen(self):
         """A new window shows the new language or the defaults."""
@@ -305,19 +305,3 @@ class Settings(Adw.ApplicationWindow):
         if yes:
             before = desktop.files_setup()
             GLib.idle_add(self.finish_change, before, desktop.reset_config(), True)  # like apply(): not inside the dialog's answer
-
-    def offer_restart(self, programs):
-        """The file managers only show changed script entries and Files uses changed shortcuts after a restart."""
-        if programs == ["nautilus"]:
-            # TRANSLATORS: "Files" is the name of the GNOME file manager (Nautilus), "Dateien" in German; put the name in quotes the way your language does
-            text = _("The file manager (“Files”) has to restart to apply the change. Open windows close, and running file operations may be cancelled.")
-        else:
-            # TRANSLATORS: {names} is a list of program names, such as "Nautilus, Nemo"
-            text = _("A restart of {names} applies the change. Open windows close, and running file operations may be cancelled.").format(
-                names=", ".join(fm.title() for fm in programs))
-        warning_dialog(self, _("Restart the file manager?"), text, _("Later"), _("Restart"),
-                       lambda yes: self.restart_chosen(yes, programs), style=Adw.ResponseAppearance.SUGGESTED)
-
-    def restart_chosen(self, yes, programs):
-        if yes:
-            desktop.restart_files(self.get_application(), self.toast, programs)

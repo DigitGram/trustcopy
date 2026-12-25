@@ -54,6 +54,7 @@ months later.
 - **Safe moves.** A source is deleted only after its own copy has been verified.
 - **A live view.** Three steps (Copying, Verifying, Done), a speed graph, time remaining, and a file list with a status per file that you can search.
 - **No half-written files.** A cancel or a power cut never leaves a damaged file under its real name.
+- **A start window.** Open TrustCopy on its own, drop files on it (or choose or paste them) and pick a drive or one of the folders you copied to last.
 - **A checksum file, if you want one.** Tick *Checksum file* in the window (or switch it on in the settings) and the target folder gets a `SHA256SUMS` (or SHA-512, SHA-1, MD5, SFV) listing every copied file, ready for [HashTally](https://github.com/DigitGram/hashtally) or `sha256sum -c`.
 - **Conflicts handled your way.** Ask each time (keep both, skip, overwrite if newer, overwrite), or set a rule. The dialog compares the two files for you (same size and time, newer or older, larger or smaller).
 - **Sparse files stay sparse.** A VM disk or a preallocated download keeps its holes on the target, and only its data is read and written.
@@ -181,12 +182,15 @@ a selection, *Paste* for the folder background when you copied files), works bey
 keys only to scripts, so the keyboard shortcuts do not work while it is on; the *Scripts* entries are removed too. TrustCopy never installs
 the package itself.
 
+**Without the file manager:** open **TrustCopy** from the Activities overview and drop files on the window, choose them, or paste
+what you copied. Then pick *Copy* or *Move* and click where they go: a connected drive, one of the last three folders, or any other. The click starts the job.
+
 **Keyboard shortcuts** (Nautilus only, off by default, switched on in the settings): **Ctrl+Alt+C** copy to…,
 **Ctrl+Alt+X** move to…, **Ctrl+Alt+V** paste from clipboard. Each key can be changed there; a key that GNOME, Files or
 another of your script shortcuts already uses is refused.
 
-Language, checksum, conflict rule, *Reset settings* and *About* are in the settings (open **TrustCopy** from the Activities
-overview; while a job runs, right-click its icon > *Settings*, or use the window's menu).
+Language, checksum, conflict rule, *Reset settings* and *About* are in the settings (in the main menu of every TrustCopy window,
+or right-click its icon > *Settings*).
 
 ### Command line
 
@@ -199,6 +203,7 @@ trustcopy copy --to /media/maria/USB-Stick ~/Pictures/Holiday   # copy the folde
 trustcopy move --to ~/Archive big.iso notes.txt                 # move two files; each source goes after its own check
 trustcopy copy photo.jpg                                        # no --to: a dialog asks for the destination folder
 trustcopy paste --to .                                          # what you copied or cut with Ctrl+C / Ctrl+X, into the current folder
+trustcopy                                                       # open the start window
 trustcopy settings                                              # open the settings
 ```
 

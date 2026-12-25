@@ -1029,6 +1029,82 @@ msgstr ""
 msgid "Not changed: {path} is not a file of TrustCopy."
 msgstr ""
 
+#: src/ui_start.py
+msgid "Back"
+msgstr ""
+
+#: src/ui_common.py
+msgid "Main menu"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Choose folder"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Drop files here"
+msgstr ""
+
+#: src/ui_start.py
+msgid "or choose what to copy"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Choose files"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Or a whole folder on the right"
+msgstr ""
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} file, {size}"
+msgid_plural "{n} files, {size}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui_start.py
+msgid "Copy"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Move"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Drives"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Recently used"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Where to?"
+msgstr ""
+
+#: src/ui_start.py
+msgid "Choose another folder…"
+msgstr ""
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{size} free"
+msgstr ""
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "Not enough space, {size} free"
+msgstr ""
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"

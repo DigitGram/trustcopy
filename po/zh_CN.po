@@ -1009,6 +1009,80 @@ msgstr "计算机保持开机：无法写入校验和文件。"
 msgid "Not changed: {path} is not a file of TrustCopy."
 msgstr "未更改：{path} 不是 TrustCopy 的文件。"
 
+#: src/ui_start.py
+msgid "Back"
+msgstr "返回"
+
+#: src/ui_common.py
+msgid "Main menu"
+msgstr "主菜单"
+
+#: src/ui_start.py
+msgid "Choose folder"
+msgstr "选择文件夹"
+
+#: src/ui_start.py
+msgid "Drop files here"
+msgstr "将文件拖放到此处"
+
+#: src/ui_start.py
+msgid "or choose what to copy"
+msgstr "或选择要复制的内容"
+
+#: src/ui_start.py
+msgid "Choose files"
+msgstr "选择文件"
+
+#: src/ui_start.py
+msgid "Or a whole folder on the right"
+msgstr "或在右侧选择整个文件夹"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} 个项目"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} file, {size}"
+msgid_plural "{n} files, {size}"
+msgstr[0] "{n} 个文件，{size}"
+
+#: src/ui_start.py
+msgid "Copy"
+msgstr "复制"
+
+#: src/ui_start.py
+msgid "Move"
+msgstr "移动"
+
+#: src/ui_start.py
+msgid "Drives"
+msgstr "驱动器"
+
+#: src/ui_start.py
+msgid "Recently used"
+msgstr "最近使用"
+
+#: src/ui_start.py
+msgid "Where to?"
+msgstr "目标位置？"
+
+#: src/ui_start.py
+msgid "Choose another folder…"
+msgstr "选择其他文件夹…"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{size} free"
+msgstr "可用 {size}"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "Not enough space, {size} free"
+msgstr "空间不足，可用 {size}"
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"

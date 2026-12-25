@@ -20,7 +20,7 @@ from cli import ALGO_NAMES, outcome
 from i18n import _, _n
 from ui_graph import BLUE, GREEN, draw_badge, draw_curve, draw_grid, draw_title, plot, smoothed, soften
 from ui_files import ALL, FilesWindow
-from ui_common import AFTER, Entry, RESULT_ICONS, SUM_NAMES, WHEN, avg_read, avg_write, close_on_ctrl_w, fmt_duration, play_sound, power_due, pretty, rate, show_folder, to_paths, when_labels
+from ui_common import AFTER, Entry, RESULT_ICONS, SUM_NAMES, WHEN, avg_read, avg_write, close_on_ctrl_w, fmt_duration, main_menu, play_sound, power_due, pretty, rate, read_files, show_folder, to_paths, when_labels
 from ui_dialogs import cleanup_dialog, confirm_always, conflict_dialog, power_dialog, sums_conflict_dialog, sums_gap_dialog
 
 
@@ -90,11 +90,6 @@ class Panel(Adw.ApplicationWindow):
 
     def _build_header(self):
         self.heading = Adw.WindowTitle(title="TrustCopy", subtitle="")
-        menu = Gio.Menu()
-        other = Gio.Menu()  # a section of its own: GTK draws the line between sections, not between a section and loose items
-        other.append(_("Settings"), "app.preferences")
-        other.append(_("About TrustCopy"), "app.about")
-        menu.append_section(None, other)
         self.route_texts = [Gtk.Label(ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=22, css_classes=["heading"]) for _side in (0, 1)]
         self.t_from, self.t_to = Gtk.Label(css_classes=["dim-label"]), Gtk.Label(label=_("to"), css_classes=["dim-label"])
         run = Gtk.Box(spacing=6)  # the words dim, the folders bold: the eye jumps to the paths
@@ -104,8 +99,7 @@ class Panel(Adw.ApplicationWindow):
         self.title_stack.add_named(self.heading, "done")  # before the job and after it: the plain title or the result
         self.title_stack.add_named(run, "run")
         header = Adw.HeaderBar(title_widget=self.title_stack)
-        button = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu)
-        header.pack_end(button)
+        header.pack_end(main_menu())
         return header
 
     def _build_steps(self):
@@ -361,6 +355,7 @@ class Panel(Adw.ApplicationWindow):
             self.close()
 
     def launch(self, dest):
+        desktop.remember_target(dest)
         cfg = desktop.load_config()
         self.start(core.items_for(self.paths, dest), self.op == "move", verify=self.verify.get_active(), policy=cfg["conflict"], algo=cfg["algo"],
                    sums=self.sums_algo if self.sums_check.get_active() else None)
@@ -394,24 +389,12 @@ class Panel(Adw.ApplicationWindow):
     def read_clipboard(self, *a):
         dest, self.paste_dest = self.paste_dest, None
         if dest is not None:
-            self.get_clipboard().read_async(["x-special/gnome-copied-files", "text/uri-list"], GLib.PRIORITY_DEFAULT, None, self.clipboard_ready, dest)
+            read_files(self.get_clipboard(), lambda op, uris: self.clipboard_read(op, uris, dest))
         return GLib.SOURCE_REMOVE
 
-    def clipboard_ready(self, clipboard, res, dest):
-        try:
-            stream, _mime = clipboard.read_finish(res)
-        except GLib.Error:
+    def clipboard_read(self, op, uris, dest):
+        if not uris:
             return self.fail(_("The clipboard has no files."))
-        out = Gio.MemoryOutputStream.new_resizable()
-        flags = Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET
-        out.splice_async(stream, flags, GLib.PRIORITY_DEFAULT, None, self.clipboard_read, dest)
-
-    def clipboard_read(self, out, res, dest):
-        try:
-            out.splice_finish(res)
-        except GLib.Error:
-            return self.fail(_("The clipboard has no files."))
-        op, uris = core.parse_clipboard(out.steal_as_bytes().get_data().decode(errors="replace"))
         paths = self.local_paths(uris, "/")
         if paths is not None:
             self.begin(op, paths, dest)

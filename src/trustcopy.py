@@ -11,7 +11,7 @@ and the installer runs the GTK-free `integrate` command:
 and, as text too, `trustcopy clean FOLDER... [--yes]` deletes the leftovers of a crashed copy.
 `copy` and `move` with --to answer as text, in a terminal and in a script (cli.py); --gui asks for the window.
 `copy|move --stdin` reads the files from standard input, one URI per line: the extension's way, as the length of a command line is limited.
-Without arguments the settings open. ui_gtk.py shows the windows, core.py (copying) and desktop.py (settings, right-click entries) do the work.
+Without arguments the start window opens. ui_gtk.py shows the windows, core.py (copying) and desktop.py (settings, right-click entries) do the work.
 """
 import sys
 

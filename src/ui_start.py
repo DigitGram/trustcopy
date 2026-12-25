@@ -1,0 +1,276 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 DigitGram
+"""StartWindow: what TrustCopy opens without files. Takes dropped, chosen or copied files, asks where they go, and hands over to a job window."""
+import os
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+
+import core
+import desktop
+from i18n import _, _n
+from ui_common import close_on_ctrl_w, main_menu, pretty, read_files, to_paths
+
+WIDTH = 460
+
+
+def later(work, done):
+    """Runs `work()` in a thread and hands its result to `done` on the main thread: a slow network folder must not hold the window.
+    What the file system refuses arrives as None."""
+    def run():
+        try:
+            result = work()
+        except OSError:
+            result = None
+        GLib.idle_add(lambda: done(result) and False)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def arrow():
+    return Gtk.Image(icon_name="go-next-symbolic")
+
+
+class StartWindow(Adw.ApplicationWindow):
+    """Two pages in one: which files, then where to. `start(op, paths, folder)` opens the job window; this one then closes."""
+
+    def __init__(self, app, start):
+        super().__init__(application=app, title="TrustCopy", default_width=WIDTH)
+        self.start, self.paths, self.copied = start, [], ("copy", [])
+        self.size, self.devices = 0, set()  # of the files: how much room they need, and the file systems they are on
+        self.targets = {}  # row -> (free bytes, device) of a drive, once known
+        self.asked = 0  # counts the file selections: only the last one's answers matter
+        self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
+        self.back.connect("clicked", lambda b: self._show([]))
+        header = Adw.HeaderBar()
+        header.pack_start(self.back)
+        header.pack_end(main_menu())
+
+        self.icon = Gtk.Image(pixel_size=38, css_classes=["dim-label"])
+        ring = Gtk.CenterBox(center_widget=self.icon, halign=Gtk.Align.CENTER, css_classes=["k-ring"])
+        self.icon.set_hexpand(True)
+        self.title = Gtk.Label(wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, justify=Gtk.Justification.CENTER, margin_top=12, css_classes=["title-2"])
+        self.detail = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12)
+        for widget in (ring, self.title, self.detail):
+            hero.append(widget)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_bottom=24)
+        self.sources, self.where = self._build_sources(), self._build_targets()
+        for part in (hero, self.sources, self.where):
+            column.append(part)
+        page = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, vexpand=True,
+                                  child=Adw.Clamp(maximum_size=600, margin_start=12, margin_end=12, child=column))
+        self.toasts = Adw.ToastOverlay(child=page, css_classes=["k-drop"])
+        view = Adw.ToolbarView(content=self.toasts)
+        view.add_top_bar(header)
+        self.set_content(view)
+        self._show([])
+
+        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop.connect("drop", lambda t, files, x, y: self._take(files.get_files()))
+        self.toasts.add_controller(drop)
+        monitor = Gio.VolumeMonitor.get()
+        watched = [(monitor, monitor.connect(event, lambda *a: self.paths and self._list_targets())) for event in ("mount-added", "mount-removed")]
+        watched.append((self.get_clipboard(), self.get_clipboard().connect("changed", self._look_at_clipboard)))
+        self.connect("notify::is-active", self._look_at_clipboard)  # Wayland shows the clipboard only to the window in front
+        self.connect("close-request", lambda w: [source.disconnect(handler) for source, handler in watched] and False)
+        close_on_ctrl_w(self)
+
+    # --- which files -----------------------------------------------------------
+    def _build_sources(self):
+        files = Adw.ActionRow(title=_("Choose files"), subtitle=_("Or a whole folder on the right"), activatable=True)
+        files.add_prefix(Gtk.Image(icon_name="text-x-generic-symbolic"))
+        files.connect("activated", lambda r: self._choose())
+        folder = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text=_("Choose folder"), valign=Gtk.Align.CENTER, css_classes=["flat"])
+        folder.connect("clicked", lambda b: self._choose(folder=True))  # one dialog cannot offer files and folders
+        files.add_suffix(folder)
+        files.add_suffix(arrow())
+        self.paste = Adw.ActionRow(title=_("Paste from clipboard"), activatable=True, visible=False)
+        self.paste.add_prefix(Gtk.Image(icon_name="edit-paste-symbolic"))
+        self.paste.add_suffix(arrow())
+        self.paste.connect("activated", lambda r: self._show(self.copied[1], move=self.copied[0] == "move"))
+        group = Adw.PreferencesGroup()
+        group.add(files)
+        group.add(self.paste)
+        return group
+
+    def _look_at_clipboard(self, *a):
+        formats = self.get_clipboard().get_formats()
+        if any(formats.contain_mime_type(mime) for mime in core.CLIPBOARD_FILES):
+            read_files(self.get_clipboard(), self._offer_paste)
+        elif self.is_active():  # in the background it may only be out of sight
+            self._offer_paste("copy", [])
+
+    def _offer_paste(self, op, uris):
+        """The row is there while the clipboard holds files that can be copied: no web links, nothing from the trash."""
+        paths = to_paths(uris, "/")
+        self.copied = op, paths if len(paths) == len(uris) else []
+        n = len(self.copied[1])
+        self.paste.set_subtitle(_n("{n} item", "{n} items", n).format(n=n))
+        if self.paste.get_visible() != bool(n):
+            self.paste.set_visible(bool(n))
+            self._fit()
+
+    def _choose(self, folder=False):
+        dialog = Gtk.FileDialog(title=_("Choose folder") if folder else _("Choose files"))
+        ask, finish = (dialog.select_folder, dialog.select_folder_finish) if folder else (dialog.open_multiple, dialog.open_multiple_finish)
+
+        def chosen(_dialog, result):
+            try:
+                found = finish(result)
+            except GLib.Error:  # dismissed
+                return
+            self._take([found] if folder else list(found))
+        ask(self, None, chosen)
+
+    def _take(self, files):
+        """These Gio.Files are to be copied. Returns False when one has no local path (trash, a phone): nothing is taken then."""
+        paths = [f.get_path() for f in files]
+        if not paths or not all(paths):
+            self.toast(_("Some selected items are not files on this computer. Nothing was started."))
+            return False
+        self._show(paths)
+        return True
+
+    # --- where to --------------------------------------------------------------
+    def _build_targets(self):
+        self.copy, self.move = Gtk.ToggleButton(label=_("Copy")), Gtk.ToggleButton(label=_("Move"))
+        self.move.set_group(self.copy)
+        self.move.connect("toggled", lambda b: self._show_room())  # a move within a drive needs no room
+        switch = Gtk.Box(css_classes=["linked"], homogeneous=True)
+        switch.append(self.copy)
+        switch.append(self.move)
+        self.drives, self.folders = Adw.PreferencesGroup(title=_("Drives")), Adw.PreferencesGroup()
+        self.other = Adw.ActionRow(title=_("Choose another folder…"), activatable=True)
+        self.other.add_prefix(Gtk.Image(icon_name="folder-open-symbolic"))
+        self.other.add_suffix(arrow())
+        self.other.connect("activated", lambda r: self._choose_target())
+        self.folders.add(self.other)
+        self.rows = []  # (group, row) of the drives and the recent folders
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        for part in (switch, self.drives, self.folders):
+            box.append(part)
+        return box
+
+    def _list_targets(self):
+        """The drives and the folders used last. Each shows up once it has answered: one that hangs or cannot be written to stays out."""
+        for group, row in self.rows:
+            group.remove(row)
+        self.rows, self.targets = [], {}
+        self.drives.set_visible(False)
+        self.folders.set_title("")
+        self.folders.remove(self.other)
+        drives = [(mount.get_root().get_path(), mount.get_name(), mount.get_symbolic_icon())
+                  for mount in Gio.VolumeMonitor.get().get_mounts() if not mount.is_shadowed() and mount.get_root().get_path()]
+        roots = {path for path, _name, _icon in drives}
+        for path, name, icon in drives:
+            self._add_target(self.drives, path, name, icon)
+        for path in desktop.recent_targets():
+            if path not in roots:
+                row = self._add_target(self.folders, path, desktop.shown(os.path.basename(path) or path), Gio.ThemedIcon.new("folder-symbolic"))
+                row.set_subtitle(desktop.shown(pretty(os.path.dirname(path))))
+        self.folders.add(self.other)  # last
+        self._fit()
+
+    def _add_target(self, group, path, name, icon):
+        row = Adw.ActionRow(use_markup=False, activatable=True, visible=False, tooltip_text=desktop.shown(pretty(path)))
+        row.set_title(name)  # only after use_markup: a name with "&" would warn
+        row.add_prefix(Gtk.Image(gicon=icon))
+        row.add_suffix(arrow())
+        row.connect("activated", lambda r: self._go(path))
+        group.add(row)
+        self.rows.append((group, row))
+
+        def answered(room):
+            if room is None or (group, row) not in self.rows:  # not usable, or the list is another one by now
+                return
+            row.set_visible(True)
+            if group is self.drives:
+                group.set_visible(True)
+                self.targets[row] = room
+                self._show_room()
+            else:
+                group.set_title(_("Recently used"))
+            self._fit()
+        later(lambda: desktop.target_room(path), answered)
+        return row
+
+    def _show_room(self):
+        """What each drive has free. Too little is only a hint: files that exist there already may be replaced or skipped."""
+        for row, (free, device) in self.targets.items():
+            stays = self.move.get_active() and self.devices == {device}
+            short = free is not None and free < self.size and not stays
+            text = "" if free is None else (_("Not enough space, {size} free") if short else _("{size} free")).format(size=GLib.format_size(free))
+            row.set_subtitle(text)
+            (row.add_css_class if short else row.remove_css_class)("k-short")
+
+    def _choose_target(self):
+        def chosen(dialog, result):
+            try:
+                folder = dialog.select_folder_finish(result).get_path()
+            except GLib.Error:  # dismissed
+                return
+            if folder:
+                self._go(folder)
+            else:
+                self.toast(_("The destination is not a folder on this computer."))
+        Gtk.FileDialog(title=_("Move to…") if self.move.get_active() else _("Copy to…")).select_folder(self, None, chosen)
+
+    def _go(self, folder):
+        self.start("move" if self.move.get_active() else "copy", self.paths, folder)
+        self.close()
+
+    # --- the page --------------------------------------------------------------
+    def _show(self, paths, move=False):
+        """The first page, or with `paths` the second. Copying is always the choice at first, unless the files were cut."""
+        self.paths, self.size, self.devices = paths, 0, set()
+        self.asked += 1
+        self.back.set_visible(bool(paths))
+        self.sources.set_visible(not paths)
+        self.where.set_visible(bool(paths))
+        if not paths:
+            self.icon.set_from_icon_name("folder-download-symbolic")
+            self._say(_("Drop files here"), _("or choose what to copy"))
+            return self._fit()
+        self.icon.set_from_icon_name("folder-symbolic" if len(paths) == 1 and os.path.isdir(paths[0]) else "text-x-generic-symbolic")
+        (self.move if move else self.copy).set_active(True)
+        self._say(self._name(), _("Scanning…"))
+        self._list_targets()
+        later(lambda: core.tally(paths), lambda found, asked=self.asked: asked == self.asked and self._counted(found))
+
+    def _name(self):
+        n = len(self.paths)
+        return desktop.shown(os.path.basename(self.paths[0]) or self.paths[0]) if n == 1 else _n("{n} item", "{n} items", n).format(n=n)
+
+    def _counted(self, found):
+        n, self.size, self.devices = found or (0, 0, set())
+        figures = _n("{n} file, {size}", "{n} files, {size}", n).format(n=n, size=GLib.format_size(self.size))
+        if not found:  # gone meanwhile: the job says what is wrong
+            self._say(self._name(), _("Where to?"))
+        elif len(self.paths) == 1:
+            self._say(self._name(), figures)
+        else:
+            self._say(figures, _("Where to?"))
+        self._show_room()
+        self._fit()
+
+    def _say(self, title, detail):
+        self.title.set_label(title)
+        self.detail.set_label(detail)
+
+    def _fit(self):
+        """As tall as the page, at most 85 % of the screen."""
+        if self.is_maximized() or not self.get_content():
+            return
+        surface = self.get_surface()
+        monitor = surface and self.get_display().get_monitor_at_surface(surface)
+        limit = int(monitor.get_geometry().height * 0.85) if monitor else 900
+        width = self.get_default_size()[0]
+        self.set_default_size(width, min(self.get_content().measure(Gtk.Orientation.VERTICAL, width)[1], limit))
+
+    def toast(self, text):
+        self.toasts.add_toast(Adw.Toast(title=text, use_markup=False))

@@ -1798,6 +1798,21 @@ class ClipboardTests(unittest.TestCase):
         self.assertEqual(core.parse_clipboard("# c\r\nfile:///a\r\nfile:///b\r\n"), ("copy", ["file:///a", "file:///b"]))
 
 
+class TallyTests(Base):
+    def test_counts_what_a_copy_takes_along(self):
+        self.write("folder/a", b"12345")
+        self.write("folder/deep/b", b"123")
+        (self.src / "folder" / "empty").mkdir()
+        self.write("elsewhere/big", b"x" * 5000)
+        (self.src / "folder" / "link").symlink_to(self.src / "elsewhere")  # copied as a link: what it points to does not count
+        single = self.write("single", b"1")
+        files, size, devices = core.tally([str(self.src / "folder"), str(single)])
+        link = os.lstat(self.src / "folder" / "link").st_size
+        self.assertEqual((files, size, devices), (4, 5 + 3 + 1 + link, {os.stat(self.src).st_dev}))
+        with self.assertRaises(OSError):
+            core.tally([str(self.src / "gone")])
+
+
 
 
 class TwoPhases(Base):
@@ -2110,6 +2125,23 @@ class Settings(unittest.TestCase):
         self.assertIsNone(desktop.reset_config())
         self.assertEqual(desktop.load_config(), desktop.DEFAULTS)
         self.assertIsNone(desktop.reset_config())  # nothing saved: still fine
+
+    def test_the_last_target_folders_are_remembered(self):
+        for name in ("/a", "/b", "/a", "/c", "/d"):
+            desktop.remember_target(name)
+        self.assertEqual(desktop.recent_targets(), ["/d", "/c", "/a"])  # the newest first, none twice, three at most
+        desktop.reset_config()
+        self.assertEqual(desktop.recent_targets(), [])
+        desktop.set_option("recent", [5, "relative", "/fine"])  # edited by hand
+        self.assertEqual(desktop.recent_targets(), ["/fine"])
+
+    def test_the_room_of_a_target_folder(self):
+        free, device = desktop.target_room(str(self.tmp))
+        self.assertEqual(device, os.stat(self.tmp).st_dev)
+        self.assertGreater(free, 0)
+        self.assertIsNone(desktop.target_room(str(self.tmp / "gone")))
+        with mock.patch("shutil.disk_usage", return_value=types.SimpleNamespace(total=0, free=0)):  # a phone does not tell
+            self.assertEqual(desktop.target_room(str(self.tmp)), (None, device))
 
     def test_reset_also_resets_the_language_and_the_entries(self):
         german_system = {"LANGUAGE": "", "LC_ALL": "", "LC_MESSAGES": "", "LANG": "de_DE.UTF-8"}  # whatever this machine speaks

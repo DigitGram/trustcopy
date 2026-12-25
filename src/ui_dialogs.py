@@ -282,6 +282,20 @@ def warning_dialog(window, title, text, no, yes, on_answer, css="warning", style
     dialog.choose(window, None, lambda d, res: on_answer(d.choose_finish(res) == "yes"))
 
 
+def offer_restart(window, programs):
+    """The file managers only show changed script entries and Files uses changed shortcuts after a restart."""
+    if programs == ["nautilus"]:
+        # TRANSLATORS: "Files" is the name of the GNOME file manager (Nautilus), "Dateien" in German; put the name in quotes the way your language does
+        text = _("The file manager (“Files”) has to restart to apply the change. Open windows close, and running file operations may be cancelled.")
+    else:
+        # TRANSLATORS: {names} is a list of program names, such as "Nautilus, Nemo"
+        text = _("A restart of {names} applies the change. Open windows close, and running file operations may be cancelled.").format(
+            names=", ".join(fm.title() for fm in programs))
+    app = window.get_application()
+    warning_dialog(window, _("Restart the file manager?"), text, _("Later"), _("Restart"),
+                   lambda yes: yes and desktop.restart_files(app, window.toast, programs), style=Adw.ResponseAppearance.SUGGESTED)
+
+
 def confirm_always(selector, window):
     """Asks before "Always close" sticks; No puts the previous choice back."""
     always = AFTER.index("always")

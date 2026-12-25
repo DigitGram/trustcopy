@@ -14,7 +14,7 @@ src/cli.py           the command line, the terminal mode (copy/move as text, no 
 src/core.py          the copy engine: verification, conflicts, pause, clean cancel (no GTK)
 src/desktop.py       settings, Files right-click entries, keyboard shortcuts, restarting the file managers (no GTK windows)
 src/ui_gtk.py        GTK 4 / libadwaita application and command line
-src/ui_panel.py      the job window (graph, bars); ui_files.py the file list window; ui_settings.py the settings window
+src/ui_panel.py      the job window (graph, bars); ui_start.py the start window; ui_files.py the file list window; ui_settings.py the settings window
 src/ui_graph.py      the speed graph: drawing and speed maths (pure cairo)
 src/ui_dialogs.py    conflict and warning dialogs; ui_common.py constants and formatters
 src/ui_about.py      artwork of the About dialog (ui_about_art.py)

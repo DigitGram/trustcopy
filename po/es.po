@@ -1028,6 +1028,82 @@ msgstr "El equipo sigue encendido: no se pudo escribir el archivo de sumas de ve
 msgid "Not changed: {path} is not a file of TrustCopy."
 msgstr "Sin cambios: {path} no es un archivo de TrustCopy."
 
+#: src/ui_start.py
+msgid "Back"
+msgstr "Atrás"
+
+#: src/ui_common.py
+msgid "Main menu"
+msgstr "Menú principal"
+
+#: src/ui_start.py
+msgid "Choose folder"
+msgstr "Elegir carpeta"
+
+#: src/ui_start.py
+msgid "Drop files here"
+msgstr "Suelte los archivos aquí"
+
+#: src/ui_start.py
+msgid "or choose what to copy"
+msgstr "o elija qué copiar"
+
+#: src/ui_start.py
+msgid "Choose files"
+msgstr "Elegir archivos"
+
+#: src/ui_start.py
+msgid "Or a whole folder on the right"
+msgstr "O una carpeta entera a la derecha"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} elemento"
+msgstr[1] "{n} elementos"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} file, {size}"
+msgid_plural "{n} files, {size}"
+msgstr[0] "{n} archivo, {size}"
+msgstr[1] "{n} archivos, {size}"
+
+#: src/ui_start.py
+msgid "Copy"
+msgstr "Copiar"
+
+#: src/ui_start.py
+msgid "Move"
+msgstr "Mover"
+
+#: src/ui_start.py
+msgid "Drives"
+msgstr "Unidades"
+
+#: src/ui_start.py
+msgid "Recently used"
+msgstr "Usadas recientemente"
+
+#: src/ui_start.py
+msgid "Where to?"
+msgstr "¿Adónde?"
+
+#: src/ui_start.py
+msgid "Choose another folder…"
+msgstr "Elegir otra carpeta…"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{size} free"
+msgstr "{size} libres"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "Not enough space, {size} free"
+msgstr "Espacio insuficiente, {size} libres"
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"

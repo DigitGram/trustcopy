@@ -370,6 +370,10 @@ def child(tmp):
             failures.extend(waiting_problems(app, tmp))
         except Exception as e:  # noqa: BLE001
             failures.append(f"waiting job: {e!r}")
+        try:
+            failures.extend(start_problems(app, tmp))
+        except Exception as e:  # noqa: BLE001
+            failures.append(f"start window: {e!r}")
         app.quit()
         return False
 
@@ -422,6 +426,49 @@ def waiting_problems(app, tmp):
     finally:
         core.Job.run = original
         gate.set()
+    return found
+
+
+def start_problems(app, tmp):
+    """The start window: what is copied can be pasted, a cut preselects Move, and a click on a target starts the job and closes the window."""
+    from gi.repository import Gdk, Gio, GLib
+    desktop, found = sys.modules["desktop"], []
+
+    def pump(until):
+        end = time.monotonic() + 10
+        while time.monotonic() < end and not until():
+            GLib.MainContext.default().iteration(False)
+            time.sleep(0.01)
+        return until()
+    Path(tmp, "last").mkdir()
+    desktop.remember_target(f"{tmp}/gone")
+    desktop.remember_target(f"{tmp}/last")
+    app.show_start()
+    window = app.start
+    if window.where.get_visible() or window.paste.get_visible() or window.back.get_visible():
+        found.append("the start window does not begin with the choice of files")
+    cut = f"cut\n{Path(tmp, 'file').as_uri()}".encode()
+    window.get_clipboard().set_content(Gdk.ContentProvider.new_for_bytes("x-special/gnome-copied-files", GLib.Bytes.new(cut)))
+    if not pump(window.paste.get_visible):
+        return [*found, "files on the clipboard are not offered"]
+    window.paste.emit("activated")
+    if not window.move.get_active():
+        found.append("cut files are not preselected to be moved")
+    if window._take([Gio.File.new_for_uri("trash:///x")]):
+        found.append("a file without a path was taken")
+    window._take([Gio.File.new_for_path(f"{tmp}/file")])
+    if window.move.get_active():
+        found.append("Move stays picked for other files")
+    if not pump(lambda: "1 file, " in window.detail.get_label()):
+        found.append(f"the files are not counted: {window.detail.get_label()!r}")
+    rows = {row.get_title(): row for group, row in window.rows if group is window.folders}
+    if not pump(rows["last"].get_visible) or rows["gone"].get_visible():
+        found.append("the folders used last are not shown, or one that is gone is")
+    rows["last"].emit("activated")
+    if not pump(lambda: app.start is None and app.running is None and Path(tmp, "last", "file").exists()):
+        found.append("a click on a folder does not copy there, or the start window stays")
+    if not Path(tmp, "file").exists():
+        found.append("a copy removed its source")
     return found
 
 

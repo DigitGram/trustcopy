@@ -1047,6 +1047,84 @@ msgstr "Komputer pozostaje włączony: nie udało się zapisać pliku sum kontro
 msgid "Not changed: {path} is not a file of TrustCopy."
 msgstr "Bez zmian: {path} nie jest plikiem TrustCopy."
 
+#: src/ui_start.py
+msgid "Back"
+msgstr "Wstecz"
+
+#: src/ui_common.py
+msgid "Main menu"
+msgstr "Menu główne"
+
+#: src/ui_start.py
+msgid "Choose folder"
+msgstr "Wybierz folder"
+
+#: src/ui_start.py
+msgid "Drop files here"
+msgstr "Upuść pliki tutaj"
+
+#: src/ui_start.py
+msgid "or choose what to copy"
+msgstr "albo wybierz, co skopiować"
+
+#: src/ui_start.py
+msgid "Choose files"
+msgstr "Wybierz pliki"
+
+#: src/ui_start.py
+msgid "Or a whole folder on the right"
+msgstr "Albo cały folder po prawej"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} element"
+msgstr[1] "{n} elementy"
+msgstr[2] "{n} elementów"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{n} file, {size}"
+msgid_plural "{n} files, {size}"
+msgstr[0] "{n} plik, {size}"
+msgstr[1] "{n} pliki, {size}"
+msgstr[2] "{n} plików, {size}"
+
+#: src/ui_start.py
+msgid "Copy"
+msgstr "Kopiuj"
+
+#: src/ui_start.py
+msgid "Move"
+msgstr "Przenieś"
+
+#: src/ui_start.py
+msgid "Drives"
+msgstr "Dyski"
+
+#: src/ui_start.py
+msgid "Recently used"
+msgstr "Ostatnio używane"
+
+#: src/ui_start.py
+msgid "Where to?"
+msgstr "Dokąd?"
+
+#: src/ui_start.py
+msgid "Choose another folder…"
+msgstr "Wybierz inny folder…"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "{size} free"
+msgstr "Wolne: {size}"
+
+#: src/ui_start.py
+#, python-brace-format
+msgid "Not enough space, {size} free"
+msgstr "Za mało miejsca, wolne: {size}"
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"
