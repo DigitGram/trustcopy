@@ -749,6 +749,16 @@ class MoveTests(Base):
         self.assertEqual(job.results[0].status, "verified")
         self.assertEqual((sorted(events[:2]), events[2:]), ([".", "t"], ["t/sub"]))  # the parents of t and t/sub first, then the copy's own folder
 
+    @unittest.skipIf(os.geteuid() == 0, "root may read any folder")
+    def test_a_move_below_a_folder_we_may_not_read(self):
+        a = self.write("a.txt", b"a")
+        self.dst.chmod(0o333)
+        self.addCleanup(self.dst.chmod, 0o755)
+        with CrossDevice(), mock.patch.object(core.os, "sync") as flushed:
+            job = core.Job(core.items_for([str(a)], str(self.dst / "new")), move=True)
+            job.run()
+        self.assertEqual((job.fatal, a.exists(), (self.dst / "new/a.txt").read_bytes(), flushed.called), ("", False, b"a", True))
+
     def test_an_overwrite_never_hits_a_file_that_is_still_to_be_copied(self):
         mine = self.write("b.txt", b"mine")
         theirs = self.write("b.txt", b"theirs", base=self.dst)  # a source of this job, lying where `mine` is going

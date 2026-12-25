@@ -152,7 +152,11 @@ def _room(src, size):
 
 def _sync_dir(path):
     """Put a folder's entries on the disk: a rename lives in the cache until then, and a crash or a pulled stick undoes it."""
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    except PermissionError:  # a folder we may write to but not read cannot be flushed alone
+        os.sync()
+        return
     try:
         os.fsync(fd)
     except OSError as e:
