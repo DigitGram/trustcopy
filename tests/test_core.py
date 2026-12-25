@@ -1302,9 +1302,25 @@ class LeftoverTests(Base):
                 return super()._write(*args)
         self.job([self.write("c.txt", b"data")], job_class=Watch)
         self.assertEqual(seen, ["True"])
-        with mock.patch.object(core, "open", side_effect=OSError(errno.ENOENT, "the program was replaced"), create=True):
+        with mock.patch.object(core.fcntl, "flock", side_effect=OSError(errno.ENOLCK, "no locks here")):
             self.assertIsNone(core._job_lock())  # no lock is no reason to refuse a job
             self.assertFalse(core.job_running())
+
+    def test_an_update_of_the_program_does_not_hide_a_running_job(self):
+        shutil.copytree(SRC, self.dst / "app")
+        code = ("import os, core; lock = core._job_lock(); before = core.job_running()\n"
+                "os.rename('core.py', 'old.py'); open('core.py', 'w').close()  # as dpkg does\n"
+                "print(before, core.job_running())")
+        done = subprocess.run([sys.executable, "-c", code], cwd=self.dst / "app", capture_output=True, text=True)
+        self.assertEqual(done.stdout, "True True\n", done.stderr)
+
+    def test_a_job_gets_its_lock_while_another_process_looks(self):
+        looking = core.os.open(core.PROGRAM, os.O_RDONLY)
+        core.fcntl.flock(looking, core.fcntl.LOCK_EX)
+        threading.Timer(0.05, os.close, [looking]).start()
+        lock = core._job_lock()
+        self.assertIsNotNone(lock)
+        os.close(lock)
 
 
 class CleanCommandTests(Base):

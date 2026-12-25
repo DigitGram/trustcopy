@@ -172,22 +172,40 @@ def _make_target(path):
     return parents
 
 
+PROGRAM = os.path.dirname(os.path.abspath(__file__))
+
+
+def _lock(kind):
+    """An flock on the program's folder, which stays the same when an update replaces the files in it. Returns its file descriptor, or None while
+    another process holds a conflicting lock. The kernel drops the lock with the process, so a crash leaves none behind."""
+    fd = os.open(PROGRAM, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, kind | fcntl.LOCK_NB)
+        return fd
+    except OSError as e:
+        os.close(fd)
+        if isinstance(e, BlockingIOError):
+            return None
+        raise
+
+
 def _job_lock():
-    """The lock every running job shares, on this very file: job_running() sees it from any process, and the kernel drops it with the process, so a
-    crash leaves none behind. None where that does not work (some network homes): the job runs all the same."""
+    """The lock every running job shares, so job_running() sees it from any process; the job closes it. None where locks do not work
+    (some network homes): the job runs all the same."""
     with contextlib.suppress(OSError):
-        f = open(__file__, "rb")
-        fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        return f
+        for _attempt in range(20):  # job_running() of another process holds it for a moment
+            if (fd := _lock(fcntl.LOCK_SH)) is not None:
+                return fd
+            time.sleep(0.01)
+    return None
 
 
 def job_running():
     """True while a job runs in any TrustCopy of this installation: its temp files look just like leftovers."""
-    with contextlib.suppress(OSError), open(__file__, "rb") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+    with contextlib.suppress(OSError):
+        if (fd := _lock(fcntl.LOCK_EX)) is None:
             return True
+        os.close(fd)
     return False
 
 
@@ -618,8 +636,8 @@ class Job:
         finally:
             self._drop_unchecked()
             self._finish_dirs(plan, made)
-            if lock:
-                lock.close()
+            if lock is not None:
+                os.close(lock)
             self.finished = True
 
     def _missing_room(self, files):
