@@ -30,7 +30,7 @@ AFTER = ("keep", "clean", "always")  # what the window does when the job is over
 DEFAULTS = {"verify": True, "algo": "crc32", "conflict": "ask", "after": "keep", "sums": False, "sums_algo": "sha256",
             "notify": True, "sound": False, "menu": "scripts", "extension": False, "menu_name": "", "shortcuts": False, "keys": {}, "language": "auto",
             "update_check": False, "update_last": 0,  # weekly check at start: off until the user switches it on
-            "integrated": False}  # the .deb creates the right-click entries at the first start (see first_run_entries)
+            "entries_created": False}  # the .deb creates the right-click entries at the first start (see first_run_entries)
 
 
 def shown(text):
@@ -332,10 +332,15 @@ def install_scripts(remove_only=False):
 
 def first_run_entries():
     """The .deb cannot write into the users' homes, so its first start creates the right-click entries, once.
-    True if it did now (the file managers then need a restart to show them)."""
-    if not PACKAGED or load_config()["integrated"]:
+    True if there were none before (the file managers then need a restart to show them). Up to 1.7 the setting was called "integrated" and stayed
+    when the package was removed, so it says nothing about the entries."""
+    if not PACKAGED or load_config()["entries_created"]:
         return False
-    return install_scripts() is None and set_option("integrated", True) is None
+    new = not _our_entries(SCRIPTS_DIR) and not _ours(EXTENSION_FILE)
+    error = install_scripts()
+    if error and not isinstance(error, Note):  # a key that is taken does not matter here
+        return False
+    return set_option("entries_created", True) is None and new
 
 
 # --------------------------------------------------------------------------- shortcuts

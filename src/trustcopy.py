@@ -29,8 +29,8 @@ def main():
         return 0
     if sys.argv[1:2] == ["integrate"]:  # headless: the installer needs no display
         msg = desktop.install_scripts(remove_only="--remove" in sys.argv[2:])
-        if "--forget" in sys.argv[2:] and desktop.load_config()["integrated"]:  # the .deb goes: installed again, its first start must create them anew
-            desktop.set_option("integrated", False)
+        if "--forget" in sys.argv[2:] and desktop.load_config()["entries_created"]:  # the .deb goes: installed again, its first start must create them anew
+            desktop.set_option("entries_created", False)
         if msg:
             print(msg, file=sys.stderr)
         return 1 if msg and not isinstance(msg, desktop.Note) else 0

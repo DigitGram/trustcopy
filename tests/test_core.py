@@ -2517,6 +2517,19 @@ class Integration(unittest.TestCase):
             self.assertTrue(desktop.first_run_entries())
         self.assertEqual((len(self.names()), desktop.load_config()["sound"]), (3, not desktop.DEFAULTS["sound"]))
 
+    def test_a_package_that_replaces_an_older_one_creates_missing_entries(self):
+        desktop.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        desktop.CONFIG_FILE.write_text('{"integrated": true}')  # 1.7 left this behind when it was removed
+        with mock.patch.object(desktop, "PACKAGED", True):
+            self.assertTrue(desktop.first_run_entries())
+            self.assertEqual(len(self.names()), 3)
+            desktop.CONFIG_FILE.write_text('{"integrated": true}')  # an update: they are there
+            self.assertFalse(desktop.first_run_entries())  # nothing new, so no offer to restart Files
+            desktop.CONFIG_FILE.write_text('{"integrated": true}')
+            with mock.patch.object(desktop, "install_accels", return_value=desktop.Note("a key is taken")):
+                desktop.first_run_entries()
+            self.assertTrue(desktop.load_config()["entries_created"])  # else every start would do it again
+
     def test_switching_off_keeps_a_linked_shortcuts_file_a_link(self):
         real = Path(desktop.ACCELS_FILE.parent.parent, "dotfiles-accels")
         desktop.ACCELS_FILE.parent.mkdir()
