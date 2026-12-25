@@ -93,10 +93,12 @@ case "$1" in
   remove|upgrade|deconfigure) rm -rf /usr/share/trustcopy/__pycache__ ;;
 esac
 if [ "$1" = remove ]; then   # not on an upgrade: the entries stay and keep working
-  # the program takes its entries, shortcuts and extension away itself, as each user: root would follow links planted in a home
+  # the program removes its own entries, shortcuts and extension, as each user: root would follow links planted in a home. Don't run
+  # the user's own code (-s), keep the admin's terminal out of reach (setsid, no output), and don't let a home that doesn't answer hold up apt (timeout)
   getent passwd | while IFS=: read -r user _ uid _ _ home _; do
-    [ "$uid" -ge 1000 ] 2>/dev/null && [ -d "$home" ] || continue
-    runuser -u "$user" -- env -i HOME="$home" PATH=/usr/bin:/bin /usr/bin/python3 -B /usr/share/trustcopy/trustcopy.py integrate --remove --forget </dev/null || true
+    [ "$uid" -ge 1000 ] 2>/dev/null && timeout -k 5 30 test -d "$home" || continue
+    timeout -k 5 30 setsid -w runuser -u "$user" -- env -i HOME="$home" PATH=/usr/bin:/bin \
+      /usr/bin/python3 -s -B /usr/share/trustcopy/trustcopy.py integrate --remove --forget </dev/null >/dev/null 2>&1 || true
   done
 fi
 exit 0

@@ -72,10 +72,18 @@ jobs:
           assert desktop.first_run_entries() and desktop.set_option("shortcuts", True) is None
           assert desktop.ACCELS_FILE.exists() and list(desktop.SCRIPTS_DIR.iterdir())
           assert desktop._apply_extension(True) is None
-          desktop.SCRIPTS_DIR.joinpath("mine").write_text("a script of the user")
+          desktop.SCRIPTS_DIR.joinpath("TrustCopy: mine").write_text("a script of the user")
+          import pathlib, site
+          own = pathlib.Path(site.getusersitepackages(), "usercustomize.py")  # Python would run it at every start
+          own.parent.mkdir(parents=True)
+          own.write_text("open('/home/ann/.local/ran', 'w')")
           PY
-          apt-get remove -y trustcopy
-          test "$(find /home/ann/.local /home/ann/.config -type f ! -path '*/.config/trustcopy/*')" = /home/ann/.local/share/nautilus/scripts/mine
+          useradd -m bob
+          runuser -u bob -- sh -c 'mkdir -p ~/.config/trustcopy && mkfifo ~/.config/trustcopy/settings.json'  # blocks whoever reads it
+          timeout 120 apt-get remove -y trustcopy
+          rm -r /home/ann/.local/lib
+          test "$(find /home/ann/.local /home/ann/.config -type f ! -path '*/.config/trustcopy/*')" = "/home/ann/.local/share/nautilus/scripts/TrustCopy: mine"
+          rm "/home/ann/.local/share/nautilus/scripts/TrustCopy: mine" /home/bob/.config/trustcopy/settings.json
           apt-get install -y --no-install-recommends "$RUNNER_TEMP"/trustcopy_*_all.deb  # installed again: the entries come back, the settings are kept
           runuser -u ann -- env -i HOME=/home/ann python3 -B -c "import sys; sys.path.insert(0, '/usr/share/trustcopy'); import desktop; assert desktop.load_config()['shortcuts'] and desktop.first_run_entries()"
           test "$(find /home/ann/.local/share/nautilus/scripts -name 'TrustCopy: *' | wc -l)" = 3
