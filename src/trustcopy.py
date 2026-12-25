@@ -39,7 +39,7 @@ def main():
         return cli.clean(sys.argv[2:])
     argv = sys.argv
     if argv[2:3] == ["--stdin"]:
-        argv = [*argv[:2], *argv[3:], "--", *sys.stdin.read().splitlines()]
+        argv = [*argv[:2], *argv[3:], "--", *(sys.stdin.read().splitlines() if sys.stdin else [])]
     if argv[1:2] in (["copy"], ["move"]):
         import cli
         args = cli.parser.parse_intermixed_args(argv[1:])

@@ -939,6 +939,16 @@ class ProgramTests(Base):
         done = subprocess.run(self.command("copy", "--to", self.dst, self.src / "missing"), env=self.env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
 
+    def test_a_closed_standard_input_is_no_terminal(self):
+        a = self.write("a.txt", b"new")
+        self.write("a.txt", b"old", self.dst)
+        done = subprocess.run(["sh", "-c", 'exec "$@" <&-', "sh", *self.command("copy", "--to", self.dst, a)], env=self.env, capture_output=True, text=True)
+        self.assertEqual((done.returncode, "--on-conflict" in done.stdout), (1, True), done.stdout + done.stderr)
+        self.write("b.txt" + core.PART, b"left over", self.dst)
+        for closed, code, argv in (("2>&-", 0, ("copy", "--on-conflict", "overwrite", "--to", self.dst, a)), ("<&-", 1, ("clean", self.dst)), ("<&-", 2, ("copy", "--stdin", "--to", self.dst))):
+            done = subprocess.run(["sh", "-c", f'exec "$@" {closed}', "sh", *self.command(*argv)], env=self.env, capture_output=True, text=True)
+            self.assertEqual((done.returncode, "Traceback" in done.stderr), (code, False), done.stdout + done.stderr)
+
     def test_files_from_standard_input_have_no_limit(self):
         self.write("a b.txt", b"alpha")
         uris = [(self.src / "a b.txt").as_uri(), *((self.src / f"{'x' * 80}{n}").as_uri() for n in range(30_000))]  # far beyond a command line

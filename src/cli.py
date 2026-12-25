@@ -52,6 +52,11 @@ parser.add_argument("files", nargs="*", metavar="SOURCE", help="the files and fo
 
 # --------------------------------------------------------------------------- small helpers
 
+def _terminal(*streams):
+    """True when all of them are terminals. Python sets a closed one (<&-) to None."""
+    return all(s and s.isatty() for s in streams)
+
+
 def _width():
     return max(40, min(shutil.get_terminal_size((80, 24)).columns, 100))
 
@@ -137,7 +142,7 @@ def clean(argv):
     print()
     _line(_n("{n} unfinished copy found", "{n} unfinished copies found", len(found)).format(n=len(found)), WARN)
     if not args.yes:
-        if not sys.stdin.isatty():
+        if not _terminal(sys.stdin):
             _line(_("Nothing was deleted. Run again with --yes to delete them."), INFO)
             return FAILED
         if input("  " + _("Delete them?") + " [y/N] ").strip().lower() not in ("y", "yes", "j", "ja"):
@@ -156,7 +161,7 @@ class Screen:
     takes the screen for its question, the bar waits. Nothing is drawn when stderr is no terminal (a log stays clean)."""
 
     def __init__(self, job, move):
-        self.job, self.on, self.move = job, sys.stderr.isatty(), move
+        self.job, self.on, self.move = job, _terminal(sys.stderr), move
         self.unasked = False  # a file exists already and nobody could be asked
         self.lock = threading.Lock()
         self.start = time.monotonic()
@@ -193,7 +198,7 @@ class Screen:
 
     def ask(self, src, dst):
         """The job's conflict callback, in a worker thread. A terminal is asked; without one nobody can answer: skip."""
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        if not _terminal(sys.stdin, sys.stdout):
             self.unasked = True
             return None
         keys = {"k": "keep_both", "s": "skip", "n": "newer", "o": "overwrite", "c": "cancel"}
@@ -333,7 +338,7 @@ def _checksum_file(job, policy):
 def _ask_sums(existing, new_entries):
     """Which way to write a checksum file that is in the way, asked in the terminal: update, keep_both, overwrite or skip."""
     path, found, mtime = existing
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    if not _terminal(sys.stdin, sys.stdout):
         return "keep_both"
     keys = {"u": "update", "k": "keep_both", "o": "overwrite", "s": "skip"}
     new, old, update, both, over, skip = _("New"), _("Existing"), _("Update"), _("Keep both"), _("Overwrite"), _("Skip")  # _() outside the f-strings: xgettext skips those
