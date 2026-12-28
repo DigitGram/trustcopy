@@ -27,12 +27,14 @@ except ImportError:
 
 from i18n import _
 
-__version__ = "1.8"
+__version__ = "1.9"
 AUTHOR = "DigitGram"
 COPYRIGHT = "© 2026 DigitGram"
 # What's New in the About dialog: the notes of this version (AppStream markup: <p>, <ul>/<ol> with <li>, <em>, <code>), in English.
 # A version without an entry shows no such page, so a release that forgets it shows nothing stale.
 RELEASE_NOTES = {
+    "1.9": "<p>TrustCopy now opens with a start window: drop, choose or paste files, then pick a drive, a recently used folder or any other one. "
+           "The settings have moved to the main menu.</p>",
     "1.8": "<p>The file list can be searched, and Ctrl+W closes windows. The time left is more accurate when there are many small files.</p>"
            "<p>In scripts, <code>trustcopy copy</code> and <code>trustcopy move</code> with <code>--to</code> now print text and return an exit code "
            "instead of opening a window. Ctrl+C cancels reliably, even while TrustCopy is asking about a file.</p>",
