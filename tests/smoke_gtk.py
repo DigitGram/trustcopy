@@ -486,7 +486,8 @@ def start_problems(app, tmp):
     pump(lambda: not window.fits)
     with patch.object(desktop, "target_room", lambda folder: (10**12, 1)):  # they all answer at once
         window._show([f"{tmp}/file"])
-        GLib.timeout_add(180, lambda: window.set_default_size(460, 300))  # as when X11 reports an earlier size late
+        pump(lambda: window._is_steady() or window.fits == 2)
+        window.set_default_size(460, 300)  # as when X11 reports an earlier size late, but while the window still looks
         pump(lambda: window._is_steady() and not window.fits)
     asked = window.get_content().measure(Gtk.Orientation.VERTICAL, window.get_default_size()[0])[1]
     if window.get_default_size()[1] != asked or window.get_height() < asked - 20:
