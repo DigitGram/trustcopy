@@ -294,6 +294,9 @@ class Settings(Adw.ApplicationWindow):
         """A new window shows the new language or the defaults."""
         app = self.get_application()
         self.close()
+        if app.start and not app.start.paths:  # nothing is chosen there yet
+            app.start.close()
+            app.show_start()
         app.show_settings()
         return app.settings
 
