@@ -153,7 +153,8 @@ install_app() {
 
       Use       select files -> right-click -> Scripts -> "TrustCopy: ..."
                 (copy or move; or "Paste from clipboard" in an empty spot of a folder)
-      Settings  open "TrustCopy" in the Activities overview
+      Window    open "TrustCopy" in the Activities overview and drop files on it
+      Settings  in its main menu, or: trustcopy settings
       Optional  Settings > Context menu > Keyboard shortcuts (Ctrl+Alt+C / X / V in Files)
 
 MSG

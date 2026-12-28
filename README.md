@@ -189,7 +189,7 @@ what you copied. Then pick *Copy* or *Move* and click where they go: a connected
 **Ctrl+Alt+X** move to…, **Ctrl+Alt+V** paste from clipboard. Each key can be changed there; a key that GNOME, Files or
 another of your script shortcuts already uses is refused.
 
-Language, checksum, conflict rule, *Reset settings* and *About* are in the settings (in the main menu of every TrustCopy window,
+Language, checksum, conflict rule, *Reset settings* and *About* are in the settings (in the main menu of the start and job windows,
 or right-click its icon > *Settings*).
 
 ### Command line
