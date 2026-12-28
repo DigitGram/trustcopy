@@ -46,7 +46,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.asked = 0  # counts the file selections: only the last one's answers matter
         self.picked = None  # the spinner of the target clicked last, until its folder answers
         self.fits = 0  # how often _resize looks again
-        self.settling = 0  # the timer that makes the second page clickable once it stands still
+        self.settling = {}  # widget -> the timer that makes it clickable again once it stands still
         self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
         self.back.connect("clicked", lambda b: self._show([]))
         header = Adw.HeaderBar()
@@ -161,8 +161,11 @@ class StartWindow(Adw.ApplicationWindow):
         self.folders.add(self.other)
         self.rows = []  # (group, row) of the drives and the recent folders
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        for part in (switch, self.drives, self.folders):
-            box.append(part)
+        self.lists = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        self.lists.append(self.drives)
+        self.lists.append(self.folders)
+        box.append(switch)
+        box.append(self.lists)
         return box
 
     def _list_targets(self):
@@ -183,7 +186,7 @@ class StartWindow(Adw.ApplicationWindow):
                 row = self._add_target(self.folders, path, desktop.shown(os.path.basename(path) or path), Gio.ThemedIcon.new("folder-symbolic"))
                 row.set_subtitle(desktop.shown(pretty(os.path.dirname(path))))
         self.folders.add(self.other)  # last
-        self._fit()
+        self._fit(self.lists)
 
     def _add_target(self, group, path, name, icon):
         row = Adw.ActionRow(use_markup=False, activatable=True, visible=False, tooltip_text=desktop.shown(pretty(path)))
@@ -209,7 +212,7 @@ class StartWindow(Adw.ApplicationWindow):
                 self._show_room()
             else:
                 group.set_title(_("Recently used"))
-            self._fit()
+            self._fit(self.lists)
         later(lambda: desktop.target_room(path), answered)
         return row
 
@@ -244,7 +247,7 @@ class StartWindow(Adw.ApplicationWindow):
 
     def _is_steady(self):
         """Not for the second click of a double click on the page before, nor for one that was aimed at the row that stood here a moment ago."""
-        return self.where.get_can_target()
+        return self.where.get_can_target() and self.lists.get_can_target()
 
     def _wait_for(self, spinner):
         """The target clicked last shows that it has not answered yet. With None that click no longer counts."""
@@ -292,6 +295,7 @@ class StartWindow(Adw.ApplicationWindow):
         (self.move if move else self.copy).set_active(True)
         self._say(self._name(), _("Scanning…"))
         self._list_targets()
+        self._fit(self.where)
         later(lambda: (*core.tally(paths, lambda: asked != self.asked), len(paths) == 1 and os.path.isdir(paths[0])),
               lambda found: asked == self.asked and self._counted(found))
 
@@ -312,7 +316,7 @@ class StartWindow(Adw.ApplicationWindow):
         else:
             self._say(figures, _("Where to?"))
         self._show_room()
-        self._fit(moved=self._height() != height)
+        self._fit(self.where if self._height() != height else None)
 
     def _say(self, title, detail):
         self.title.set_label(title)
@@ -322,13 +326,13 @@ class StartWindow(Adw.ApplicationWindow):
         """What the page needs at this width."""
         return self.get_content().measure(Gtk.Orientation.VERTICAL, self.get_default_size()[0])[1]
 
-    def _fit(self, moved=True):
-        """As tall as the page. What has just `moved` or appeared on the second page takes no clicks for a moment."""
+    def _fit(self, moved=None):
+        """As tall as the page. The part of it that has just `moved` or appeared takes no clicks for a moment: they were aimed at what stood there."""
         if moved:
-            if self.settling:
-                GLib.source_remove(self.settling)
-            self.where.set_can_target(False)
-            self.settling = GLib.timeout_add(max(500, self.get_settings().get_property("gtk-double-click-time") + 100), self._settled)
+            if moved in self.settling:
+                GLib.source_remove(self.settling[moved])
+            moved.set_can_target(False)
+            self.settling[moved] = GLib.timeout_add(max(500, self.get_settings().get_property("gtk-double-click-time") + 100), self._settled, moved)
         if not self.get_mapped():
             self._resize()
             self.fits = 0
@@ -337,9 +341,9 @@ class StartWindow(Adw.ApplicationWindow):
             GLib.timeout_add(50, self._resize)  # once for all targets that answer together
         self.fits = 5
 
-    def _settled(self):
-        self.settling = 0
-        self.where.set_can_target(True)
+    def _settled(self, part):
+        del self.settling[part]
+        part.set_can_target(True)
 
     def _resize(self):
         """At most 85 % of the screen. Looks again a few times: X11 may report an earlier size late, and GTK then goes back to it."""

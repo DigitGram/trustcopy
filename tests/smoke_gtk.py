@@ -541,8 +541,15 @@ def click_problems(app, window, pump):
         found.append("a double click on the paste row can switch to Move")
     pump(window._is_steady)
     answer, real = threading.Event(), desktop.target_room
+    window._list_targets()  # a drive was plugged in
+    seen = can_click(window.move), can_click(window.other)
+    pump(target().get_visible)
+    if (*seen, can_click(window.move), can_click(target())) != (True, False, True, False):
+        found.append("a target that appears blocks the choice between Copy and Move, or takes clicks at once")
+    pump(lambda: target().get_visible() and window._is_steady())
     with patch.object(desktop, "target_room", lambda folder: answer.wait(10) and real(folder)), patch.object(Gtk.FileDialog, "select_folder", lambda *a: None):
-        for change in (lambda: window.move.set_active(True), window._choose_target):  # the user decides otherwise
+        for change in (lambda: window.move.set_active(True), window._choose_target, lambda: window._show(paths)):  # the user decides otherwise
+            pump(lambda: target().get_visible() and window._is_steady())
             answer.clear()
             threads = threading.active_count()
             target().emit("activated")
@@ -555,6 +562,7 @@ def click_problems(app, window, pump):
             pump(lambda: not GLib.MainContext.default().pending())
             if started or window.picked or spinner.get_visible():
                 return ["a click still counts after the user has decided otherwise"]
+    window.move.set_active(True)
     window.start = start
     app.show_settings()
     app.settings.reopen()  # a new language
