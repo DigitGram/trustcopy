@@ -516,13 +516,25 @@ def start_problems(app, tmp):
 
 def click_problems(app, window, pump):
     """The page with the targets: which clicks count, and what becomes of one whose target takes its time."""
-    from gi.repository import GLib, Gtk
-    desktop, found, started = sys.modules["desktop"], [], []
+    from gi.repository import GLib, Graphene, Gtk
+    desktop, found, started, paths = sys.modules["desktop"], [], [], window.paths
     window.start, start = lambda *job: started.append(job), window.start
 
     def target():
         return next(row for group, row in window.rows if row.get_title() == "last")
+
+    def can_click(widget):
+        _ok, point = widget.compute_point(window, Graphene.Point().init(widget.get_width() / 2, widget.get_height() / 2))
+        hit = window.pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
+        return hit is not None and (hit == widget or hit.is_ancestor(widget))
     pump(lambda: target().get_visible() and window._is_steady())
+    if not can_click(window.move):
+        found.append("the choice between Copy and Move takes no clicks")
+    window._show(paths)
+    pump(lambda: target().get_visible())
+    if can_click(window.move):
+        found.append("a double click on the paste row can switch to Move")
+    pump(window._is_steady)
     answer, real = threading.Event(), desktop.target_room
     with patch.object(desktop, "target_room", lambda folder: answer.wait(10) and real(folder)), patch.object(Gtk.FileDialog, "select_folder", lambda *a: None):
         for change in (lambda: window.move.set_active(True), window._choose_target):  # the user decides otherwise

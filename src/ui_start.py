@@ -3,7 +3,6 @@
 """StartWindow: what TrustCopy opens without files. Takes dropped, chosen or copied files, asks where they go, and hands over to a job window."""
 import os
 import threading
-import time
 
 import gi
 
@@ -47,7 +46,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.asked = 0  # counts the file selections: only the last one's answers matter
         self.picked = None  # the spinner of the target clicked last, until its folder answers
         self.fits = 0  # how often _resize looks again
-        self.steady = 0  # when the targets have been in their place for long enough to click on them
+        self.settling = 0  # the timer that makes the second page clickable once it stands still
         self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
         self.back.connect("clicked", lambda b: self._show([]))
         header = Adw.HeaderBar()
@@ -244,7 +243,7 @@ class StartWindow(Adw.ApplicationWindow):
 
     def _is_steady(self):
         """Not for the second click of a double click on the page before, nor for one that was aimed at the row that stood here a moment ago."""
-        return time.monotonic() >= self.steady
+        return self.where.get_can_target()
 
     def _wait_for(self, spinner):
         """The target clicked last shows that it has not answered yet. With None that click no longer counts."""
@@ -322,8 +321,11 @@ class StartWindow(Adw.ApplicationWindow):
         return self.get_content().measure(Gtk.Orientation.VERTICAL, self.get_default_size()[0])[1]
 
     def _fit(self):
-        """As tall as the page. Runs whenever something appears or moves, so clicks on a target wait a moment."""
-        self.steady = time.monotonic() + max(500, self.get_settings().get_property("gtk-double-click-time") + 100) / 1000
+        """As tall as the page. What has just moved or appeared on the second page takes no clicks for a moment."""
+        if self.settling:
+            GLib.source_remove(self.settling)
+        self.where.set_can_target(False)
+        self.settling = GLib.timeout_add(max(500, self.get_settings().get_property("gtk-double-click-time") + 100), self._settled)
         if not self.get_mapped():
             self._resize()
             self.fits = 0
@@ -331,6 +333,10 @@ class StartWindow(Adw.ApplicationWindow):
         if not self.fits:
             GLib.timeout_add(50, self._resize)  # once for all targets that answer together
         self.fits = 5
+
+    def _settled(self):
+        self.settling = 0
+        self.where.set_can_target(True)
 
     def _resize(self):
         """At most 85 % of the screen. Looks again until the size stays: X11 may report an earlier size late, and GTK then goes back to it."""
