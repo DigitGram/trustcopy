@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TrustCopy: copies you can trust</title>
-<meta name="description" content="Fast, verified copying and moving from the right-click menu of GNOME Files. Every copy is read back from the disk and compared.">
+<meta name="description" content="Fast, verified copying and moving for GNOME, from the right-click menu or its own window. Every copy is read back from the disk and compared.">
 <meta name="color-scheme" content="dark">
 <meta property="og:title" content="TrustCopy: copies you can trust">
-<meta property="og:description" content="Fast, verified copying and moving from the right-click menu of GNOME Files.">
+<meta property="og:description" content="Fast, verified copying and moving for GNOME, from the right-click menu or its own window.">
 <meta property="og:image" content="https://digitgram.github.io/trustcopy/img/social.png">
 <link rel="icon" type="image/svg+xml" href="img/icon.svg">
 <style>
@@ -117,7 +117,11 @@ h2{margin:0 0 14px;color:var(--white);font-size:clamp(30px,4vw,44px);line-height
 .split p{color:var(--sub);font-size:19px;margin:0 0 16px}
 .split p b{color:var(--tagline)}
 .split img{border-radius:14px;box-shadow:0 22px 50px rgba(0,0,0,.5),0 0 0 1px var(--panel-line);margin-inline:auto;max-width:560px;width:100%}
+.split.flip>:first-child{order:1}   /* picture left; on a phone the text still comes first */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.start{padding-top:0}
 @media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.split.flip>:first-child{order:0}}
 
 /* features */
 .features{background:var(--bg2);border-block:1px solid var(--panel-line)}
@@ -197,7 +201,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
       <img class="app-icon" src="img/icon-3d.png" alt="TrustCopy icon" width="263" height="286">
       <h1>TrustCopy</h1>
       <p class="tagline">Copies you can trust.</p>
-      <p class="lead">Fast, verified copying and moving from the right-click menu of GNOME Files.</p>
+      <p class="lead">Fast, verified copying and moving. From the right-click menu of GNOME Files, or from its own window.</p>
       <div class="cta">
         <a class="btn primary" href="#install">Install</a>
         <a class="btn" href="https://github.com/DigitGram/trustcopy">View on GitHub</a>
@@ -230,6 +234,21 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
       <p><b>Every file is hashed while it is read,</b> then the copy is flushed, read back from the disk and compared. A bad copy never replaces your old file, and a moved source goes only after its own copy is verified.</p>
     </div>
     <img src="img/done-light.webp" alt="TrustCopy when done: all files verified, with write and read speed" width="1280" height="1082">
+  </div>
+</section>
+
+<section class="start" id="start">
+  <div class="wrap split flip">
+    <div>
+      <div class="kicker">Start window</div>
+      <h2>Drop files, pick a place, done.</h2>
+      <p>Open TrustCopy and drop files on it, choose them or paste what you copied in Files. Then decide whether to copy or move.</p>
+      <p><b>One click on the target starts the job.</b> Your drives are listed with their free space, next to the folders you used last. Every other folder is one step away.</p>
+    </div>
+    <div class="pair">
+      <img src="img/start-light.webp" alt="The start window: drop files on it, choose them or paste them from the clipboard" loading="lazy" width="920" height="758">
+      <img src="img/target-light.webp" alt="Its second page: Copy or Move, then a drive, a recently used folder or another one" loading="lazy" width="920" height="1386">
+    </div>
   </div>
 </section>
 
@@ -299,7 +318,7 @@ wget -qO- https://github.com/DigitGram/trustcopy/releases/latest/download/instal
       <div>
         <ul>
           <li><b>Needs</b> a GNOME-family desktop with Nautilus: Ubuntu 24.04+, Fedora 40+, Debian 13+, Linux Mint 22+. Nemo and Caja get the same Scripts entries.</li>
-          <li><b>Then</b> right-click files › <i>Scripts</i> › <i>TrustCopy: Copy to…</i></li>
+          <li><b>Then</b> open TrustCopy and drop files on it, or right-click files › <i>Scripts</i> › <i>TrustCopy: Copy to…</i></li>
           <li><b>Signed.</b> Every release has a <code>SHA256SUMS</code> file with a GPG signature, covering the script and the .deb. The fingerprint is
             <div class="fp">E7AA EB31 A4DE CF99 B314 7E1D FAAB 30B5 FD49 0E93</div></li>
           <li><a href="https://github.com/DigitGram/trustcopy#verify-the-download">How to verify the download</a></li>
