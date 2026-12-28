@@ -66,6 +66,17 @@ months later.
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/start-dark.png">
+    <img src="docs/screenshots/start-light.png" width="40%" alt="The start window: drop files on it, choose them or paste them">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/target-dark.png">
+    <img src="docs/screenshots/target-light.png" width="40%" alt="The second page of the start window: copy or move, then a drive, a recently used folder or another one">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/conflict-dark.png">
     <img src="docs/screenshots/conflict-light.png" width="48%" alt="The dialog for a file that already exists, with a comparison of the two files">
   </picture>
