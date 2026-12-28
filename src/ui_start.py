@@ -342,16 +342,15 @@ class StartWindow(Adw.ApplicationWindow):
         self.where.set_can_target(True)
 
     def _resize(self):
-        """At most 85 % of the screen. Looks again until the size stays: X11 may report an earlier size late, and GTK then goes back to it."""
+        """At most 85 % of the screen. Looks again a few times: X11 may report an earlier size late, and GTK then goes back to it."""
         if self.is_maximized() or not self.get_content():
             self.fits = 0
             return GLib.SOURCE_REMOVE
         surface = self.get_surface()
         monitor = surface and self.get_display().get_monitor_at_surface(surface)
         limit = int(monitor.get_geometry().height * 0.85) if monitor else 900
-        height = min(self._height(), limit)
-        self.fits = 0 if self.get_default_size()[1] == height else self.fits - 1  # a tiling desktop never gives it
-        self.set_default_size(self.get_default_size()[0], height)
+        self.fits -= 1
+        self.set_default_size(self.get_default_size()[0], min(self._height(), limit))
         return self.fits > 0
 
     def toast(self, text):
