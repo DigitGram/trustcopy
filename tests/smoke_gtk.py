@@ -451,9 +451,17 @@ def start_problems(app, tmp):
     window.get_clipboard().set_content(Gdk.ContentProvider.new_for_bytes("x-special/gnome-copied-files", GLib.Bytes.new(cut)))
     if not pump(window.paste.get_visible):
         return [*found, "files on the clipboard are not offered"]
+    started, start = [], window.start
+    window.start = lambda *job: started.append(job)  # nothing may start before a target was chosen
     window.paste.emit("activated")
     if not window.move.get_active():
         found.append("cut files are not preselected to be moved")
+    lists = [row for group, row in window.rows if group is window.folders and row.get_title() == "last"]
+    pump(lists[0].get_visible)
+    lists[0].emit("activated")  # the second click of a double click
+    if started:
+        found.append("a double click on the paste row starts a job")
+    window.start = start
     if window._take([Gio.File.new_for_uri("trash:///x")]):
         found.append("a file without a path was taken")
     window._take([Gio.File.new_for_path(f"{tmp}/file")])
@@ -464,6 +472,7 @@ def start_problems(app, tmp):
     rows = {row.get_title(): row for group, row in window.rows if group is window.folders}
     if not pump(rows["last"].get_visible) or rows["gone"].get_visible():
         found.append("the folders used last are not shown, or one that is gone is")
+    pump(window._is_steady)
     rows["last"].emit("activated")
     if not pump(lambda: app.start is None and app.running is None and Path(tmp, "last", "file").exists()):
         found.append("a click on a folder does not copy there, or the start window stays")

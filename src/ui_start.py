@@ -3,6 +3,7 @@
 """StartWindow: what TrustCopy opens without files. Takes dropped, chosen or copied files, asks where they go, and hands over to a job window."""
 import os
 import threading
+import time
 
 import gi
 
@@ -44,6 +45,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.size, self.devices = 0, set()  # of the files: how much room they need, and the file systems they are on
         self.targets = {}  # row -> (free bytes, device) of a drive, once known
         self.asked = 0  # counts the file selections: only the last one's answers matter
+        self.steady = 0  # when the targets have been in their place for long enough to click on them
         self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
         self.back.connect("clicked", lambda b: self._show([]))
         header = Adw.HeaderBar()
@@ -77,7 +79,11 @@ class StartWindow(Adw.ApplicationWindow):
         watched = [(monitor, monitor.connect(event, lambda *a: self.paths and self._list_targets())) for event in ("mount-added", "mount-removed")]
         watched.append((self.get_clipboard(), self.get_clipboard().connect("changed", self._look_at_clipboard)))
         self.connect("notify::is-active", self._look_at_clipboard)  # Wayland shows the clipboard only to the window in front
-        self.connect("close-request", lambda w: [source.disconnect(handler) for source, handler in watched] and False)
+
+        def closed(_window):
+            for source, handler in watched:
+                source.disconnect(handler)
+        self.connect("close-request", closed)
         close_on_ctrl_w(self)
 
     # --- which files -----------------------------------------------------------
@@ -148,7 +154,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.other = Adw.ActionRow(title=_("Choose another folder…"), activatable=True)
         self.other.add_prefix(Gtk.Image(icon_name="folder-open-symbolic"))
         self.other.add_suffix(arrow())
-        self.other.connect("activated", lambda r: self._choose_target())
+        self.other.connect("activated", lambda r: self._is_steady() and self._choose_target())
         self.folders.add(self.other)
         self.rows = []  # (group, row) of the drives and the recent folders
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
@@ -181,7 +187,7 @@ class StartWindow(Adw.ApplicationWindow):
         row.set_title(name)  # only after use_markup: a name with "&" would warn
         row.add_prefix(Gtk.Image(gicon=icon))
         row.add_suffix(arrow())
-        row.connect("activated", lambda r: self._go(path))
+        row.connect("activated", lambda r: self._is_steady() and self._go(path))
         group.add(row)
         self.rows.append((group, row))
 
@@ -219,6 +225,10 @@ class StartWindow(Adw.ApplicationWindow):
             else:
                 self.toast(_("The destination is not a folder on this computer."))
         Gtk.FileDialog(title=_("Move to…") if self.move.get_active() else _("Copy to…")).select_folder(self, None, chosen)
+
+    def _is_steady(self):
+        """Not for the second click of a double click on the page before, nor for one that was aimed at the row that stood here a moment ago."""
+        return time.monotonic() >= self.steady
 
     def _go(self, folder):
         self.start("move" if self.move.get_active() else "copy", self.paths, folder)
@@ -263,7 +273,8 @@ class StartWindow(Adw.ApplicationWindow):
         self.detail.set_label(detail)
 
     def _fit(self):
-        """As tall as the page, at most 85 % of the screen."""
+        """As tall as the page, at most 85 % of the screen. Runs whenever something appears or moves, so clicks on a target wait a moment."""
+        self.steady = time.monotonic() + max(500, self.get_settings().get_property("gtk-double-click-time") + 100) / 1000
         if self.is_maximized() or not self.get_content():
             return
         surface = self.get_surface()
