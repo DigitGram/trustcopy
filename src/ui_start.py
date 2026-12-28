@@ -121,7 +121,8 @@ class StartWindow(Adw.ApplicationWindow):
         self.paste.set_subtitle(_n("{n} item", "{n} items", n).format(n=n))
         if self.paste.get_visible() != bool(n):
             self.paste.set_visible(bool(n))
-            self._fit()
+            if not self.paths:  # the row is on the first page
+                self._fit()
 
     def _choose(self, folder=False):
         dialog = Gtk.FileDialog(title=_("Choose folder") if folder else _("Choose files"))
@@ -300,6 +301,7 @@ class StartWindow(Adw.ApplicationWindow):
 
     def _counted(self, found):
         n, size, self.room, is_folder = found or (0, 0, {}, False)
+        height = self._height()
         if is_folder:
             self.icon.set_from_icon_name("folder-symbolic")
         figures = _n("{n} file, {size}", "{n} files, {size}", n).format(n=n, size=GLib.format_size(size))
@@ -310,7 +312,7 @@ class StartWindow(Adw.ApplicationWindow):
         else:
             self._say(figures, _("Where to?"))
         self._show_room()
-        self._fit()
+        self._fit(moved=self._height() != height)
 
     def _say(self, title, detail):
         self.title.set_label(title)
@@ -320,12 +322,13 @@ class StartWindow(Adw.ApplicationWindow):
         """What the page needs at this width."""
         return self.get_content().measure(Gtk.Orientation.VERTICAL, self.get_default_size()[0])[1]
 
-    def _fit(self):
-        """As tall as the page. What has just moved or appeared on the second page takes no clicks for a moment."""
-        if self.settling:
-            GLib.source_remove(self.settling)
-        self.where.set_can_target(False)
-        self.settling = GLib.timeout_add(max(500, self.get_settings().get_property("gtk-double-click-time") + 100), self._settled)
+    def _fit(self, moved=True):
+        """As tall as the page. What has just `moved` or appeared on the second page takes no clicks for a moment."""
+        if moved:
+            if self.settling:
+                GLib.source_remove(self.settling)
+            self.where.set_can_target(False)
+            self.settling = GLib.timeout_add(max(500, self.get_settings().get_property("gtk-double-click-time") + 100), self._settled)
         if not self.get_mapped():
             self._resize()
             self.fits = 0

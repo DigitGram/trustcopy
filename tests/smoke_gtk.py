@@ -530,6 +530,11 @@ def click_problems(app, window, pump):
     pump(lambda: target().get_visible() and window._is_steady())
     if not can_click(window.move):
         found.append("the choice between Copy and Move takes no clicks")
+    window._offer_paste("copy", paths)
+    window._offer_paste("copy", [])
+    window._counted((1, 100_000, {}, False))
+    if not window._is_steady():
+        found.append("clicks are ignored although nothing has moved")
     window._show(paths)
     pump(lambda: target().get_visible())
     if can_click(window.move):
