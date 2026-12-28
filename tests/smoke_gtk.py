@@ -516,7 +516,7 @@ def start_problems(app, tmp):
 
 def click_problems(app, window, pump):
     """The page with the targets: which clicks count, and what becomes of one whose target takes its time."""
-    from gi.repository import GLib, Graphene, Gtk
+    from gi.repository import Adw, GLib, Graphene, Gtk
     desktop, found, started, paths = sys.modules["desktop"], [], [], window.paths
     window.start, start = lambda *job: started.append(job), window.start
 
@@ -582,6 +582,7 @@ def click_problems(app, window, pump):
         found.append("a late answer to a click that no longer counts takes the next one with it")
     window.move.set_active(True)
     window.start = start
+    Adw.AlertDialog(heading="open").present(window)
     app.show_settings()
     app.settings.reopen()  # a new language
     if app.start is window or app.start.paths != paths or not app.start.move.get_active():

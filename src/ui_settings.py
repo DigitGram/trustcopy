@@ -296,6 +296,8 @@ class Settings(Adw.ApplicationWindow):
         self.close()
         if app.start:
             paths, move = app.start.paths, app.start.move.get_active()
+            for dialog in list(app.start.get_dialogs()):  # the window would only close them
+                dialog.force_close()
             app.start.close()
             app.show_start()
             if paths:
