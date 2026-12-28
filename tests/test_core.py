@@ -1814,6 +1814,8 @@ class TallyTests(Base):
         _files, size, devices = core.tally([str(self.src / "disk.img")])
         self.assertEqual((size, sum(devices.values())), (1 << 40, 0))  # holes stay holes: the copy needs no room
         with self.assertRaises(OSError):
+            core.tally([str(self.src / "folder")], stop=lambda: True)
+        with self.assertRaises(OSError):
             core.tally([str(self.src / "gone")])
 
 

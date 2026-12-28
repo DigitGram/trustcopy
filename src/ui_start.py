@@ -82,7 +82,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.connect("notify::is-active", self._look_at_clipboard)  # Wayland shows the clipboard only to the window in front
 
         def closed(_window):
-            self.picked = None
+            self.asked, self.picked = self.asked + 1, None  # whatever still runs is of no use
             for source, handler in watched:
                 source.disconnect(handler)
         self.connect("close-request", closed)
@@ -259,7 +259,7 @@ class StartWindow(Adw.ApplicationWindow):
     def _show(self, paths, move=False):
         """The first page, or with `paths` the second. Copying is always the choice at first, unless the files were cut."""
         self.paths, self.room, self.picked = paths, {}, None
-        self.asked += 1
+        self.asked = asked = self.asked + 1
         self.back.set_visible(bool(paths))
         self.sources.set_visible(not paths)
         self.where.set_visible(bool(paths))
@@ -267,18 +267,21 @@ class StartWindow(Adw.ApplicationWindow):
             self.icon.set_from_icon_name("folder-download-symbolic")
             self._say(_("Drop files here"), _("or choose what to copy"))
             return self._fit()
-        self.icon.set_from_icon_name("folder-symbolic" if len(paths) == 1 and os.path.isdir(paths[0]) else "text-x-generic-symbolic")
+        self.icon.set_from_icon_name("text-x-generic-symbolic")
         (self.move if move else self.copy).set_active(True)
         self._say(self._name(), _("Scanning…"))
         self._list_targets()
-        later(lambda: core.tally(paths), lambda found, asked=self.asked: asked == self.asked and self._counted(found))
+        later(lambda: (*core.tally(paths, lambda: asked != self.asked), len(paths) == 1 and os.path.isdir(paths[0])),
+              lambda found: asked == self.asked and self._counted(found))
 
     def _name(self):
         n = len(self.paths)
         return desktop.shown(os.path.basename(self.paths[0]) or self.paths[0]) if n == 1 else _n("{n} item", "{n} items", n).format(n=n)
 
     def _counted(self, found):
-        n, size, self.room = found or (0, 0, {})
+        n, size, self.room, is_folder = found or (0, 0, {}, False)
+        if is_folder:
+            self.icon.set_from_icon_name("folder-symbolic")
         figures = _n("{n} file, {size}", "{n} files, {size}", n).format(n=n, size=GLib.format_size(size))
         if not found:  # gone meanwhile: the job says what is wrong
             self._say(self._name(), _("Where to?"))

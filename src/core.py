@@ -408,9 +408,9 @@ def items_for(sources, dest):
 CLIPBOARD_FILES = ("x-special/gnome-copied-files", "text/uri-list")  # how files lie on the clipboard: Files' own format also says whether they were cut
 
 
-def tally(paths):
+def tally(paths, stop=lambda: False):
     """(number of files, bytes, {device: room that copies of its files take}) of these files and folders with everything below them; links count
-    as themselves, unreadable folders as empty."""
+    as themselves, unreadable folders as empty. `stop` is asked once per folder and ends it with an InterruptedError."""
     files, size, room = 0, 0, {}
 
     def add(info):
@@ -424,6 +424,8 @@ def tally(paths):
             add(info)
             continue
         for root, dirs, names in os.walk(path):
+            if stop():
+                raise InterruptedError
             links = [d for d in dirs if os.path.islink(os.path.join(root, d))]  # os.walk lists a link to a folder as a folder
             for name in (*names, *links):
                 with contextlib.suppress(OSError):  # gone meanwhile
