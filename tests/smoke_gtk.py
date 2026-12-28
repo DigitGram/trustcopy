@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -388,7 +389,6 @@ def child(tmp):
 
 def waiting_problems(app, tmp):
     """A job that has to wait keeps its window (its options can be set meanwhile) and says where it stands and what runs; the card is gone once it runs."""
-    import threading
     from gi.repository import GLib
     core, Panel = sys.modules["core"], sys.modules["ui_panel"].Panel
     gate, original = threading.Event(), core.Job.run
@@ -491,9 +491,13 @@ def start_problems(app, tmp):
     asked = window.get_content().measure(Gtk.Orientation.VERTICAL, window.get_default_size()[0])[1]
     if window.get_default_size()[1] != asked or window.get_height() < asked - 20:
         found.append(f"the start window does not fit its page: {window.get_height()}, {window.get_default_size()}, {asked}")
+    found += click_problems(app, window, pump)
+    window = app.start
+    if not window:
+        return found
     rows = {row.get_title(): row for group, row in window.rows if group is window.folders}
+    pump(lambda: rows["last"].get_visible() and window._is_steady())
     Path(tmp, "last").rename(f"{tmp}/unplugged")
-    pump(window._is_steady)
     rows["last"].emit("activated")
     pump(lambda: rows["last"] not in [row for _group, row in window.rows])
     if app.start is None or Path(tmp, "last").exists():
@@ -507,6 +511,35 @@ def start_problems(app, tmp):
         found.append("a click on a folder does not copy there, or the start window stays")
     if not Path(tmp, "file").exists():
         found.append("a copy removed its source")
+    return found
+
+
+def click_problems(app, window, pump):
+    """The page with the targets: which clicks count, and what becomes of one whose target takes its time."""
+    from gi.repository import GLib, Gtk
+    desktop, found, started = sys.modules["desktop"], [], []
+    window.start, start = lambda *job: started.append(job), window.start
+
+    def target():
+        return next(row for group, row in window.rows if row.get_title() == "last")
+    pump(lambda: target().get_visible() and window._is_steady())
+    answer, real = threading.Event(), desktop.target_room
+    with patch.object(desktop, "target_room", lambda folder: answer.wait(10) and real(folder)), patch.object(Gtk.FileDialog, "select_folder", lambda *a: None):
+        for change in (lambda: window.move.set_active(True), window._choose_target):  # the user decides otherwise
+            answer.clear()
+            threads = threading.active_count()
+            target().emit("activated")
+            spinner = window.picked
+            if not spinner or not spinner.get_mapped():
+                found.append("a target that has not answered yet does not show it")
+            change()
+            answer.set()
+            pump(lambda: threading.active_count() <= threads)
+            pump(lambda: not GLib.MainContext.default().pending())
+            if started or window.picked or spinner.get_visible():
+                return ["a click still counts after the user has decided otherwise"]
+    window.start = start
+    window.copy.set_active(True)
     return found
 
 

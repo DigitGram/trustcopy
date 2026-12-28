@@ -28,7 +28,7 @@ def later(work, done):
             result = work()
         except OSError:
             result = None
-        GLib.idle_add(lambda: done(result) and False)
+        GLib.idle_add(lambda: done(result) and False, priority=GLib.PRIORITY_DEFAULT)  # a spinner on a slow computer leaves no idle time
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -45,7 +45,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.room = {}  # device -> how much room the files on it need
         self.targets = {}  # row -> (free bytes, device) of a drive, once known
         self.asked = 0  # counts the file selections: only the last one's answers matter
-        self.picked = None  # the last click on a target, until the folder answers
+        self.picked = None  # the spinner of the target clicked last, until its folder answers
         self.fits = 0  # how often _resize looks again
         self.steady = 0  # when the targets have been in their place for long enough to click on them
         self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
@@ -149,7 +149,7 @@ class StartWindow(Adw.ApplicationWindow):
     def _build_targets(self):
         self.copy, self.move = Gtk.ToggleButton(label=_("Copy")), Gtk.ToggleButton(label=_("Move"))
         self.move.set_group(self.copy)
-        self.move.connect("toggled", lambda b: self._show_room())  # a move within a drive needs no room
+        self.move.connect("toggled", self._switched)
         switch = Gtk.Box(css_classes=["linked"], homogeneous=True)
         switch.append(self.copy)
         switch.append(self.move)
@@ -189,9 +189,11 @@ class StartWindow(Adw.ApplicationWindow):
         row = Adw.ActionRow(use_markup=False, activatable=True, visible=False, tooltip_text=desktop.shown(pretty(path)))
         row.set_title(name)  # only after use_markup: a name with "&" would warn
         row.add_prefix(Gtk.Image(gicon=icon))
+        waiting = Gtk.Spinner(spinning=True, visible=False)
+        row.add_suffix(waiting)
         row.add_suffix(arrow())
         device = None
-        row.connect("activated", lambda r: self._pick(path, device))
+        row.connect("activated", lambda r: self._pick(path, device, waiting))
         group.add(row)
         self.rows.append((group, row))
 
@@ -220,11 +222,19 @@ class StartWindow(Adw.ApplicationWindow):
             row.set_subtitle(text)
             (row.add_css_class if short else row.remove_css_class)("k-short")
 
+    def _switched(self, _button):
+        self._wait_for(None)  # that click was meant for the other choice
+        self._show_room()  # a move within a drive needs no room
+
     def _choose_target(self):
+        self._wait_for(None)
+
         def chosen(dialog, result):
             try:
                 folder = dialog.select_folder_finish(result).get_path()
             except GLib.Error:  # dismissed
+                return
+            if not self.get_application():  # closed meanwhile
                 return
             if folder:
                 self._go(folder)
@@ -236,15 +246,24 @@ class StartWindow(Adw.ApplicationWindow):
         """Not for the second click of a double click on the page before, nor for one that was aimed at the row that stood here a moment ago."""
         return time.monotonic() >= self.steady
 
-    def _pick(self, folder, device):
+    def _wait_for(self, spinner):
+        """The target clicked last shows that it has not answered yet. With None that click no longer counts."""
+        if self.picked:
+            self.picked.set_visible(False)
+        self.picked = spinner
+        if spinner:
+            spinner.set_visible(True)
+
+    def _pick(self, folder, device, spinner):
         """A click on a target. It may have gone since it was listed: the job would create the folder again, on the wrong drive if it was a mount."""
         if not self._is_steady():
             return
-        self.picked = pick = object()
+        self._wait_for(spinner)
 
         def looked(room):
-            if self.picked is not pick:
+            if self.picked is not spinner:
                 return
+            self._wait_for(None)
             if room and room[1] == device:
                 self._go(folder)
             else:
@@ -259,7 +278,8 @@ class StartWindow(Adw.ApplicationWindow):
     # --- the page --------------------------------------------------------------
     def _show(self, paths, move=False):
         """The first page, or with `paths` the second. Copying is always the choice at first, unless the files were cut."""
-        self.paths, self.room, self.picked = paths, {}, None
+        self._wait_for(None)
+        self.paths, self.room = paths, {}
         self.asked = asked = self.asked + 1
         self.back.set_visible(bool(paths))
         self.sources.set_visible(not paths)
@@ -297,6 +317,10 @@ class StartWindow(Adw.ApplicationWindow):
         self.title.set_label(title)
         self.detail.set_label(detail)
 
+    def _height(self):
+        """What the page needs at this width."""
+        return self.get_content().measure(Gtk.Orientation.VERTICAL, self.get_default_size()[0])[1]
+
     def _fit(self):
         """As tall as the page. Runs whenever something appears or moves, so clicks on a target wait a moment."""
         self.steady = time.monotonic() + max(500, self.get_settings().get_property("gtk-double-click-time") + 100) / 1000
@@ -316,10 +340,9 @@ class StartWindow(Adw.ApplicationWindow):
         surface = self.get_surface()
         monitor = surface and self.get_display().get_monitor_at_surface(surface)
         limit = int(monitor.get_geometry().height * 0.85) if monitor else 900
-        width = self.get_default_size()[0]
-        height = min(self.get_content().measure(Gtk.Orientation.VERTICAL, width)[1], limit)
+        height = min(self._height(), limit)
         self.fits = 0 if self.get_default_size()[1] == height else self.fits - 1  # a tiling desktop never gives it
-        self.set_default_size(width, height)
+        self.set_default_size(self.get_default_size()[0], height)
         return self.fits > 0
 
     def toast(self, text):
