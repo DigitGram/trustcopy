@@ -553,7 +553,7 @@ def click_problems(app, window, pump):
             answer.clear()
             threads = threading.active_count()
             target().emit("activated")
-            spinner = window.picked
+            spinner = window.picked and window.picked[0]
             if not spinner or not spinner.get_mapped():
                 found.append("a target that has not answered yet does not show it")
             change()
@@ -562,6 +562,24 @@ def click_problems(app, window, pump):
             pump(lambda: not GLib.MainContext.default().pending())
             if started or window.picked or spinner.get_visible():
                 return ["a click still counts after the user has decided otherwise"]
+    pump(lambda: target().get_visible() and window._is_steady())
+    clicks = []
+
+    def slow(folder):
+        clicks.append(folder)
+        first = len(clicks) == 1
+        answer.wait(10)
+        return None if first else (time.sleep(0.1), real(folder))[1]  # what the first click hears comes after the second click: it must not count
+    with patch.object(desktop, "target_room", slow), patch.object(window, "close", lambda: None):
+        answer.clear()
+        target().emit("activated")
+        window._wait_for(None)
+        pump(lambda: clicks)
+        target().emit("activated")
+        answer.set()
+        pump(lambda: started or not window.picked)
+    if len(started) != 1:
+        found.append("a late answer to a click that no longer counts takes the next one with it")
     window.move.set_active(True)
     window.start = start
     app.show_settings()

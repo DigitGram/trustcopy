@@ -44,7 +44,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.room = {}  # device -> how much room the files on it need
         self.targets = {}  # row -> (free bytes, device) of a drive, once known
         self.asked = 0  # counts the file selections: only the last one's answers matter
-        self.picked = None  # the spinner of the target clicked last, until its folder answers
+        self.picked = None  # [the spinner] of the last click on a target, until its folder answers
         self.fits = 0  # how often _resize looks again
         self.settling = {}  # widget -> the timer that makes it clickable again once it stands still
         self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
@@ -251,21 +251,22 @@ class StartWindow(Adw.ApplicationWindow):
         return self.where.get_can_target() and self.lists.get_can_target()
 
     def _wait_for(self, spinner):
-        """The target clicked last shows that it has not answered yet. With None that click no longer counts."""
+        """The target clicked last shows that it has not answered yet. With None that click no longer counts. Returns what `picked` is while it does."""
         if self.picked:
-            self.picked.set_visible(False)
-        self.picked = spinner
+            self.picked[0].set_visible(False)
+        self.picked = [spinner] if spinner else None  # a new one for every click
         if spinner:
             spinner.set_visible(True)
+        return self.picked
 
     def _pick(self, folder, device, spinner):
         """A click on a target. It may have gone since it was listed: the job would create the folder again, on the wrong drive if it was a mount."""
         if not self._is_steady():
             return
-        self._wait_for(spinner)
+        click = self._wait_for(spinner)
 
         def looked(room):
-            if self.picked is not spinner:
+            if self.picked is not click:
                 return
             self._wait_for(None)
             if room and room[1] == device:
