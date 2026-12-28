@@ -42,7 +42,7 @@ class StartWindow(Adw.ApplicationWindow):
     def __init__(self, app, start):
         super().__init__(application=app, title="TrustCopy", default_width=WIDTH)
         self.start, self.paths, self.copied = start, [], ("copy", [])
-        self.size, self.devices = 0, set()  # of the files: how much room they need, and the file systems they are on
+        self.room = {}  # device -> how much room the files on it need
         self.targets = {}  # row -> (free bytes, device) of a drive, once known
         self.asked = 0  # counts the file selections: only the last one's answers matter
         self.picked = None  # the last click on a target, until the folder answers
@@ -212,9 +212,9 @@ class StartWindow(Adw.ApplicationWindow):
 
     def _show_room(self):
         """What each drive has free. Too little is only a hint: files that exist there already may be replaced or skipped."""
+        stays = self.move.get_active() or not desktop.load_config()["verify"]  # as the job sees it: a rename, or a copy that may share its blocks
         for row, (free, device) in self.targets.items():
-            stays = self.move.get_active() and self.devices == {device}
-            short = free is not None and free < self.size and not stays
+            short = free is not None and free < sum(room for source, room in self.room.items() if not (stays and source == device))
             text = "" if free is None else (_("Not enough space, {size} free") if short else _("{size} free")).format(size=GLib.format_size(free))
             row.set_subtitle(text)
             (row.add_css_class if short else row.remove_css_class)("k-short")
@@ -258,7 +258,7 @@ class StartWindow(Adw.ApplicationWindow):
     # --- the page --------------------------------------------------------------
     def _show(self, paths, move=False):
         """The first page, or with `paths` the second. Copying is always the choice at first, unless the files were cut."""
-        self.paths, self.size, self.devices, self.picked = paths, 0, set(), None
+        self.paths, self.room, self.picked = paths, {}, None
         self.asked += 1
         self.back.set_visible(bool(paths))
         self.sources.set_visible(not paths)
@@ -278,8 +278,8 @@ class StartWindow(Adw.ApplicationWindow):
         return desktop.shown(os.path.basename(self.paths[0]) or self.paths[0]) if n == 1 else _n("{n} item", "{n} items", n).format(n=n)
 
     def _counted(self, found):
-        n, self.size, self.devices = found or (0, 0, set())
-        figures = _n("{n} file, {size}", "{n} files, {size}", n).format(n=n, size=GLib.format_size(self.size))
+        n, size, self.room = found or (0, 0, {})
+        figures = _n("{n} file, {size}", "{n} files, {size}", n).format(n=n, size=GLib.format_size(size))
         if not found:  # gone meanwhile: the job says what is wrong
             self._say(self._name(), _("Where to?"))
         elif len(self.paths) == 1:

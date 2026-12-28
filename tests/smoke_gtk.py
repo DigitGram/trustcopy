@@ -461,6 +461,16 @@ def start_problems(app, tmp):
     lists[0].emit("activated")  # the second click of a double click
     if started or window.picked:
         found.append("a double click on the paste row starts a job")
+    device = os.stat(tmp).st_dev
+    window.targets = {lists[0]: (1000, device)}
+    hints = []
+    for room, move in (({device: 5000}, True), ({device: 5000}, False), ({device: 5000, -1: 10}, True), ({-1: 5000}, True)):
+        window.room = room
+        (window.move if move else window.copy).set_active(True)
+        window._show_room()
+        hints.append(lists[0].has_css_class("k-short"))
+    if hints != [False, True, False, True]:
+        found.append(f"the hint about the free space is wrong: {hints}")
     window.start = start
     if window._take([Gio.File.new_for_uri("trash:///x")]):
         found.append("a file without a path was taken")

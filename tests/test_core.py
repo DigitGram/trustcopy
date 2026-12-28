@@ -1808,7 +1808,11 @@ class TallyTests(Base):
         single = self.write("single", b"1")
         files, size, devices = core.tally([str(self.src / "folder"), str(single)])
         link = os.lstat(self.src / "folder" / "link").st_size
-        self.assertEqual((files, size, devices), (4, 5 + 3 + 1 + link, {os.stat(self.src).st_dev}))
+        self.assertEqual((files, size, devices), (4, 5 + 3 + 1 + link, {os.stat(self.src).st_dev: 5 + 3 + 1 + link}))
+        with open(self.src / "disk.img", "wb") as image:
+            image.truncate(1 << 40)
+        _files, size, devices = core.tally([str(self.src / "disk.img")])
+        self.assertEqual((size, sum(devices.values())), (1 << 40, 0))  # holes stay holes: the copy needs no room
         with self.assertRaises(OSError):
             core.tally([str(self.src / "gone")])
 

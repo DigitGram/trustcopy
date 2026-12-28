@@ -147,9 +147,13 @@ def _data_extents(fd):
 def _room(src, size):
     """The room a copy of the file takes on the target: its size, or for a sparse file (holes of 1 MiB or more, which stay holes) what it has allocated."""
     try:
-        allocated = os.lstat(src).st_blocks * 512
+        return _needs(os.lstat(src), size)
     except OSError:
         return size
+
+
+def _needs(info, size):
+    allocated = info.st_blocks * 512
     return allocated if size >= SPARSE_MIN and allocated + SPARSE_MIN <= size else size
 
 
@@ -405,21 +409,27 @@ CLIPBOARD_FILES = ("x-special/gnome-copied-files", "text/uri-list")  # how files
 
 
 def tally(paths):
-    """(number of files, bytes, devices) of these files and folders with everything below them; links count as themselves, unreadable folders as empty."""
-    files, size, devices = 0, 0, set()
+    """(number of files, bytes, {device: room that copies of its files take}) of these files and folders with everything below them; links count
+    as themselves, unreadable folders as empty."""
+    files, size, room = 0, 0, {}
+
+    def add(info):
+        nonlocal size
+        size += info.st_size
+        room[info.st_dev] = room.get(info.st_dev, 0) + _needs(info, info.st_size)
     for path in paths:
         info = os.lstat(path)
-        devices.add(info.st_dev)
         if not stat.S_ISDIR(info.st_mode):
-            files, size = files + 1, size + info.st_size
+            files += 1
+            add(info)
             continue
         for root, dirs, names in os.walk(path):
             links = [d for d in dirs if os.path.islink(os.path.join(root, d))]  # os.walk lists a link to a folder as a folder
             for name in (*names, *links):
                 with contextlib.suppress(OSError):  # gone meanwhile
-                    size += os.lstat(os.path.join(root, name)).st_size
+                    add(os.lstat(os.path.join(root, name)))
                 files += 1
-    return files, size, devices
+    return files, size, room
 
 
 def parse_clipboard(text):
