@@ -45,6 +45,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.size, self.devices = 0, set()  # of the files: how much room they need, and the file systems they are on
         self.targets = {}  # row -> (free bytes, device) of a drive, once known
         self.asked = 0  # counts the file selections: only the last one's answers matter
+        self.picked = None  # the last click on a target, until the folder answers
         self.steady = 0  # when the targets have been in their place for long enough to click on them
         self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
         self.back.connect("clicked", lambda b: self._show([]))
@@ -81,6 +82,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.connect("notify::is-active", self._look_at_clipboard)  # Wayland shows the clipboard only to the window in front
 
         def closed(_window):
+            self.picked = None
             for source, handler in watched:
                 source.disconnect(handler)
         self.connect("close-request", closed)
@@ -187,13 +189,16 @@ class StartWindow(Adw.ApplicationWindow):
         row.set_title(name)  # only after use_markup: a name with "&" would warn
         row.add_prefix(Gtk.Image(gicon=icon))
         row.add_suffix(arrow())
-        row.connect("activated", lambda r: self._is_steady() and self._go(path))
+        device = None
+        row.connect("activated", lambda r: self._pick(path, device))
         group.add(row)
         self.rows.append((group, row))
 
         def answered(room):
+            nonlocal device
             if room is None or (group, row) not in self.rows:  # not usable, or the list is another one by now
                 return
+            device = room[1]
             row.set_visible(True)
             if group is self.drives:
                 group.set_visible(True)
@@ -230,6 +235,22 @@ class StartWindow(Adw.ApplicationWindow):
         """Not for the second click of a double click on the page before, nor for one that was aimed at the row that stood here a moment ago."""
         return time.monotonic() >= self.steady
 
+    def _pick(self, folder, device):
+        """A click on a target. It may have gone since it was listed: the job would create the folder again, on the wrong drive if it was a mount."""
+        if not self._is_steady():
+            return
+        self.picked = pick = object()
+
+        def looked(room):
+            if self.picked is not pick:
+                return
+            if room and room[1] == device:
+                self._go(folder)
+            else:
+                self.toast(_("This folder is no longer available."))
+                self._list_targets()
+        later(lambda: desktop.target_room(folder), looked)
+
     def _go(self, folder):
         self.start("move" if self.move.get_active() else "copy", self.paths, folder)
         self.close()
@@ -237,7 +258,7 @@ class StartWindow(Adw.ApplicationWindow):
     # --- the page --------------------------------------------------------------
     def _show(self, paths, move=False):
         """The first page, or with `paths` the second. Copying is always the choice at first, unless the files were cut."""
-        self.paths, self.size, self.devices = paths, 0, set()
+        self.paths, self.size, self.devices, self.picked = paths, 0, set(), None
         self.asked += 1
         self.back.set_visible(bool(paths))
         self.sources.set_visible(not paths)

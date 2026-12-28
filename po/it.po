@@ -1104,6 +1104,10 @@ msgstr "{size} liberi"
 msgid "Not enough space, {size} free"
 msgstr "Spazio insufficiente, {size} liberi"
 
+#: src/ui_start.py
+msgid "This folder is no longer available."
+msgstr "Questa cartella non è più disponibile."
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"

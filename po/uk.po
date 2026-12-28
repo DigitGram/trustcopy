@@ -1125,6 +1125,10 @@ msgstr "Вільно {size}"
 msgid "Not enough space, {size} free"
 msgstr "Недостатньо місця, вільно {size}"
 
+#: src/ui_start.py
+msgid "This folder is no longer available."
+msgstr "Ця тека більше не доступна."
+
 #. TRANSLATORS: put your name here, one translator per line, for example "Jane Doe <jane@example.org>"; it shows under Credits
 #: src/about_info.py
 msgid "translator-credits"
