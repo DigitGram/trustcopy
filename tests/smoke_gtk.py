@@ -548,7 +548,7 @@ def click_problems(app, window, pump):
         found.append("a target that appears blocks the choice between Copy and Move, or takes clicks at once")
     pump(lambda: target().get_visible() and window._is_steady())
     with patch.object(desktop, "target_room", lambda folder: answer.wait(10) and real(folder)), patch.object(Gtk.FileDialog, "select_folder", lambda *a: None):
-        for change in (lambda: window.move.set_active(True), window._choose_target, lambda: window._show(paths)):  # the user decides otherwise
+        for change in (lambda: window.move.set_active(True), window._choose_target, window._list_targets, lambda: window._show(paths)):  # the user decides otherwise
             pump(lambda: target().get_visible() and window._is_steady())
             answer.clear()
             threads = threading.active_count()

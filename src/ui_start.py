@@ -170,6 +170,7 @@ class StartWindow(Adw.ApplicationWindow):
 
     def _list_targets(self):
         """The drives and the folders used last. Each shows up once it has answered: one that hangs or cannot be written to stays out."""
+        self._wait_for(None)  # its row goes, and the spinner with it
         for group, row in self.rows:
             group.remove(row)
         self.rows, self.targets = [], {}
