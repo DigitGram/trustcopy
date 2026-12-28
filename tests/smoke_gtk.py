@@ -556,7 +556,12 @@ def click_problems(app, window, pump):
             if started or window.picked or spinner.get_visible():
                 return ["a click still counts after the user has decided otherwise"]
     window.start = start
-    window.copy.set_active(True)
+    app.show_settings()
+    app.settings.reopen()  # a new language
+    if app.start is window or app.start.paths != paths or not app.start.move.get_active():
+        found.append("the start window keeps the old language, or forgets the files with it")
+    app.start.copy.set_active(True)
+    app.settings.close()
     return found
 
 
