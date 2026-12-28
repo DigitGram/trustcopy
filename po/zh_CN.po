@@ -1083,6 +1083,10 @@ msgstr "可用 {size}"
 msgid "Not enough space, {size} free"
 msgstr "空间不足，可用 {size}"
 
+#: src/ui_dialogs.py
+msgid "The file manager (“Files”) has to restart to show the new entries. Open windows close, and running file operations may be cancelled."
+msgstr "需要重启文件管理器（“文件”）才能显示新的菜单项。已打开的窗口将被关闭，正在进行的文件操作可能被取消。"
+
 #: src/ui_start.py
 msgid "This folder is no longer available."
 msgstr "此文件夹已不可用。"

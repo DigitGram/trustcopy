@@ -1083,6 +1083,10 @@ msgstr "空き {size}"
 msgid "Not enough space, {size} free"
 msgstr "容量不足、空き {size}"
 
+#: src/ui_dialogs.py
+msgid "The file manager (“Files”) has to restart to show the new entries. Open windows close, and running file operations may be cancelled."
+msgstr "新しい項目を表示するには、ファイルマネージャー（「ファイル」）を再起動する必要があります。開いているウィンドウは閉じられ、実行中のファイル操作は中止される場合があります。"
+
 #: src/ui_start.py
 msgid "This folder is no longer available."
 msgstr "このフォルダーは利用できなくなりました。"

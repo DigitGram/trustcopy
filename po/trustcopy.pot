@@ -1105,6 +1105,10 @@ msgstr ""
 msgid "Not enough space, {size} free"
 msgstr ""
 
+#: src/ui_dialogs.py
+msgid "The file manager (“Files”) has to restart to show the new entries. Open windows close, and running file operations may be cancelled."
+msgstr ""
+
 #: src/ui_start.py
 msgid "This folder is no longer available."
 msgstr ""

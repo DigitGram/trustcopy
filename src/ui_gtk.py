@@ -76,7 +76,7 @@ class App(Adw.Application):
         if self.fresh:
             self.fresh = False
             if running := desktop.files_running(list(desktop.files_setup())):
-                offer_restart(window, running)
+                offer_restart(window, running, new=True)
 
     def settings_closed(self, *a):
         self.settings = None  # a closed window is gone; the next request builds a new one

@@ -1125,6 +1125,10 @@ msgstr "Вільно {size}"
 msgid "Not enough space, {size} free"
 msgstr "Недостатньо місця, вільно {size}"
 
+#: src/ui_dialogs.py
+msgid "The file manager (“Files”) has to restart to show the new entries. Open windows close, and running file operations may be cancelled."
+msgstr "Файловий менеджер («Файли») потрібно перезапустити, щоб показати нові пункти. Відкриті вікна буде закрито, а поточні файлові операції можуть бути скасовані."
+
 #: src/ui_start.py
 msgid "This folder is no longer available."
 msgstr "Ця тека більше не доступна."

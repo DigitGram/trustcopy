@@ -1104,6 +1104,10 @@ msgstr "{size} livres"
 msgid "Not enough space, {size} free"
 msgstr "Espaço insuficiente, {size} livres"
 
+#: src/ui_dialogs.py
+msgid "The file manager (“Files”) has to restart to show the new entries. Open windows close, and running file operations may be cancelled."
+msgstr "O gerenciador de arquivos (“Arquivos”) precisa ser reiniciado para mostrar as novas entradas. As janelas abertas serão fechadas e as operações de arquivos em andamento podem ser canceladas."
+
 #: src/ui_start.py
 msgid "This folder is no longer available."
 msgstr "Esta pasta não está mais disponível."

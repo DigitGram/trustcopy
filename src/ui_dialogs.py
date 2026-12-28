@@ -282,9 +282,13 @@ def warning_dialog(window, title, text, no, yes, on_answer, css="warning", style
     dialog.choose(window, None, lambda d, res: on_answer(d.choose_finish(res) == "yes"))
 
 
-def offer_restart(window, programs):
-    """The file managers only show changed script entries and Files uses changed shortcuts after a restart."""
-    if programs == ["nautilus"]:
+def offer_restart(window, programs, new=False):
+    """The file managers only show changed script entries and Files uses changed shortcuts after a restart. `new`: the user changed nothing, the
+    entries were just created."""
+    if programs == ["nautilus"] and new:
+        # TRANSLATORS: "Files" is the name of the GNOME file manager (Nautilus), "Dateien" in German; put the name in quotes the way your language does
+        text = _("The file manager (“Files”) has to restart to show the new entries. Open windows close, and running file operations may be cancelled.")
+    elif programs == ["nautilus"]:
         # TRANSLATORS: "Files" is the name of the GNOME file manager (Nautilus), "Dateien" in German; put the name in quotes the way your language does
         text = _("The file manager (“Files”) has to restart to apply the change. Open windows close, and running file operations may be cancelled.")
     else:
