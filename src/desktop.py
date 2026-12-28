@@ -113,7 +113,12 @@ RECENT = 3  # how many target folders are remembered
 
 
 def recent_targets():
-    return [f for f in load_config()["recent"] if isinstance(f, str) and os.path.isabs(f)][:RECENT]
+    def usable(folder):  # the file may have been edited by hand
+        try:
+            return os.path.isabs(folder) and b"\0" not in os.fsencode(folder)
+        except (TypeError, UnicodeEncodeError):
+            return False
+    return [f for f in load_config()["recent"] if usable(f)][:RECENT]
 
 
 def remember_target(folder):

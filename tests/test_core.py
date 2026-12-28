@@ -2138,7 +2138,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(desktop.recent_targets(), ["/d", "/c", "/a"])  # the newest first, none twice, three at most
         desktop.reset_config()
         self.assertEqual(desktop.recent_targets(), [])
-        desktop.set_option("recent", [5, "relative", "/fine"])  # edited by hand
+        desktop.set_option("recent", [5, "relative", "/a\0b", "/x\ud800", "/fine"])  # edited by hand
         self.assertEqual(desktop.recent_targets(), ["/fine"])
 
     def test_the_room_of_a_target_folder(self):
