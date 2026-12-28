@@ -294,11 +294,11 @@ class Settings(Adw.ApplicationWindow):
         """A new window shows the new language or the defaults."""
         app = self.get_application()
         self.close()
-        if app.start:
-            paths, move = app.start.paths, app.start.move.get_active()
-            for dialog in list(app.start.get_dialogs()):  # the window would only close them
-                dialog.force_close()
-            app.start.close()
+        if start := app.start:
+            paths, move = start.paths, start.move.get_active()
+            start.closed()
+            app.start_closed()
+            start.destroy()  # close() would only close a dialog that is open in it
             app.show_start()
             if paths:
                 app.start._show(paths, move)

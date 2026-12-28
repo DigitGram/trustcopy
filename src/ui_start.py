@@ -77,16 +77,16 @@ class StartWindow(Adw.ApplicationWindow):
         drop.connect("drop", lambda t, files, x, y: self._take(files.get_files()))
         self.toasts.add_controller(drop)
         monitor = Gio.VolumeMonitor.get()
-        watched = [(monitor, monitor.connect(event, lambda *a: self.paths and self._list_targets())) for event in ("mount-added", "mount-removed")]
-        watched.append((self.get_clipboard(), self.get_clipboard().connect("changed", self._look_at_clipboard)))
+        self.watched = [(monitor, monitor.connect(event, lambda *a: self.paths and self._list_targets())) for event in ("mount-added", "mount-removed")]
+        self.watched.append((self.get_clipboard(), self.get_clipboard().connect("changed", self._look_at_clipboard)))
         self.connect("notify::is-active", self._look_at_clipboard)  # Wayland shows the clipboard only to the window in front
-
-        def closed(_window):
-            self.asked, self.picked = self.asked + 1, None  # whatever still runs is of no use
-            for source, handler in watched:
-                source.disconnect(handler)
-        self.connect("close-request", closed)
+        self.connect("close-request", self.closed)
         close_on_ctrl_w(self)
+
+    def closed(self, *a):
+        self.asked, self.picked = self.asked + 1, None  # whatever still runs is of no use
+        for source, handler in self.watched:
+            source.disconnect(handler)
 
     # --- which files -----------------------------------------------------------
     def _build_sources(self):
