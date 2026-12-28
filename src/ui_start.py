@@ -46,6 +46,7 @@ class StartWindow(Adw.ApplicationWindow):
         self.targets = {}  # row -> (free bytes, device) of a drive, once known
         self.asked = 0  # counts the file selections: only the last one's answers matter
         self.picked = None  # the last click on a target, until the folder answers
+        self.fits = 0  # how often _resize looks again
         self.steady = 0  # when the targets have been in their place for long enough to click on them
         self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"), visible=False)
         self.back.connect("clicked", lambda b: self._show([]))
@@ -297,15 +298,29 @@ class StartWindow(Adw.ApplicationWindow):
         self.detail.set_label(detail)
 
     def _fit(self):
-        """As tall as the page, at most 85 % of the screen. Runs whenever something appears or moves, so clicks on a target wait a moment."""
+        """As tall as the page. Runs whenever something appears or moves, so clicks on a target wait a moment."""
         self.steady = time.monotonic() + max(500, self.get_settings().get_property("gtk-double-click-time") + 100) / 1000
-        if self.is_maximized() or not self.get_content():
+        if not self.get_mapped():
+            self._resize()
+            self.fits = 0
             return
+        if not self.fits:
+            GLib.timeout_add(50, self._resize)  # once for all targets that answer together
+        self.fits = 5
+
+    def _resize(self):
+        """At most 85 % of the screen. Looks again until the size stays: X11 may report an earlier size late, and GTK then goes back to it."""
+        if self.is_maximized() or not self.get_content():
+            self.fits = 0
+            return GLib.SOURCE_REMOVE
         surface = self.get_surface()
         monitor = surface and self.get_display().get_monitor_at_surface(surface)
         limit = int(monitor.get_geometry().height * 0.85) if monitor else 900
         width = self.get_default_size()[0]
-        self.set_default_size(width, min(self.get_content().measure(Gtk.Orientation.VERTICAL, width)[1], limit))
+        height = min(self.get_content().measure(Gtk.Orientation.VERTICAL, width)[1], limit)
+        self.fits = 0 if self.get_default_size()[1] == height else self.fits - 1  # a tiling desktop never gives it
+        self.set_default_size(width, height)
+        return self.fits > 0
 
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=text, use_markup=False))

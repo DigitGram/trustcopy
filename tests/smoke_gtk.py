@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 
@@ -431,7 +431,7 @@ def waiting_problems(app, tmp):
 
 def start_problems(app, tmp):
     """The start window: what is copied can be pasted, a cut preselects Move, and a click on a target starts the job and closes the window."""
-    from gi.repository import Gdk, Gio, GLib
+    from gi.repository import Gdk, Gio, GLib, Gtk
     desktop, found = sys.modules["desktop"], []
 
     def pump(until):
@@ -482,6 +482,16 @@ def start_problems(app, tmp):
     rows = {row.get_title(): row for group, row in window.rows if group is window.folders}
     if not pump(rows["last"].get_visible) or rows["gone"].get_visible():
         found.append("the folders used last are not shown, or one that is gone is")
+    window._show([])
+    pump(lambda: not window.fits)
+    with patch.object(desktop, "target_room", lambda folder: (10**12, 1)):  # they all answer at once
+        window._show([f"{tmp}/file"])
+        GLib.timeout_add(70, lambda: window.set_default_size(460, 300))  # as when X11 reports an earlier size late
+        pump(lambda: window._is_steady() and not window.fits)
+    asked = window.get_content().measure(Gtk.Orientation.VERTICAL, window.get_default_size()[0])[1]
+    if window.get_default_size()[1] != asked or window.get_height() < asked - 20:
+        found.append(f"the start window does not fit its page: {window.get_height()}, {window.get_default_size()}, {asked}")
+    rows = {row.get_title(): row for group, row in window.rows if group is window.folders}
     Path(tmp, "last").rename(f"{tmp}/unplugged")
     pump(window._is_steady)
     rows["last"].emit("activated")
