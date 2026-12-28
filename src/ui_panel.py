@@ -355,10 +355,11 @@ class Panel(Adw.ApplicationWindow):
             self.close()
 
     def launch(self, dest):
-        desktop.remember_target(dest)
         cfg = desktop.load_config()
         self.start(core.items_for(self.paths, dest), self.op == "move", verify=self.verify.get_active(), policy=cfg["conflict"], algo=cfg["algo"],
                    sums=self.sums_algo if self.sums_check.get_active() else None)
+        if self.job:  # not a target that was refused
+            desktop.remember_target(dest)
 
     def start(self, items, move, **options):
         try:
